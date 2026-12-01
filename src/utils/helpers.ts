@@ -1,7 +1,6 @@
 // Funciones chicas que usan los controladores (ids y filtros opcionales de la URL).
 // La validación del body está en src/validations (capa de validación).
 
-// Error "esperado" de la aplicación, con su código HTTP (400, 404, etc.)
 export class AppError extends Error {
   status: number;
 
@@ -29,10 +28,10 @@ export const aFecha = (valor: any): Date => {
   return fecha;
 };
 
-// --- Lectura de parámetros opcionales de la URL (?nombre=...&clienteId=...) ---
+// --- Lectura de parámetros opcionales de la URL (?nombre=...&clienteId=...&incluirInactivos=true) ---
 
 export const texto = (valor: unknown): string | undefined =>
-  typeof valor === 'string' && valor !== '' ? valor : undefined;
+  typeof valor === 'string' && valor.trim() !== '' ? valor.trim() : undefined;
 
 export const numero = (valor: unknown): number | undefined => {
   if (valor === undefined || valor === '') return undefined;
@@ -43,3 +42,10 @@ export const numero = (valor: unknown): number | undefined => {
 
 export const fechaOpcional = (valor: unknown): Date | undefined =>
   texto(valor) === undefined ? undefined : aFecha(valor);
+
+export const booleanoOpcional = (valor: unknown): boolean | undefined => {
+  if (valor === undefined || valor === '') return undefined;
+  if (valor === true || valor === 'true' || valor === '1') return true;
+  if (valor === false || valor === 'false' || valor === '0') return false;
+  throw new AppError(400, 'Un parámetro booleano de la URL no es válido (usar true o false)');
+};

@@ -1,11 +1,16 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
 
 // MODELO de Pedidos: única capa que habla con la base de datos (a través de Prisma).
 
 type Filtros = { clienteId?: number; empleadoId?: number; desde?: Date; hasta?: Date };
 
-type DetalleNuevo = { productoId: number; cantidad: number; precioUnitario: Prisma.Decimal | number | string };
+type DetalleNuevo = {
+  productoId: number;
+  cantidad: number;
+  precioUnitario: Prisma.Decimal | number | string;
+};
 
 // JOIN: trae junto al pedido su cliente, empleado, compañía de envío y el detalle con el nombre del producto
 const incluir = {
@@ -13,6 +18,28 @@ const incluir = {
   empleado: { select: { id: true, nombreApellido: true } },
   compania: { select: { id: true, nombre: true } },
   detalles: { include: { producto: { select: { id: true, nombre: true } } } },
+};
+
+// Verifica que existan el cliente, el empleado y (si se envía) la compañía de envío
+export const verificarRelaciones = async (
+  clienteId?: number,
+  empleadoId?: number,
+  companiaId?: number | null
+): Promise<void> => {
+  if (clienteId !== undefined) {
+    const cliente = await prisma.cliente.findUnique({ where: { id: clienteId }, select: { id: true } });
+    if (!cliente) throw new AppError(404, `Cliente ${clienteId} no encontrado`);
+  }
+
+  if (empleadoId !== undefined) {
+    const empleado = await prisma.empleado.findUnique({ where: { id: empleadoId }, select: { id: true } });
+    if (!empleado) throw new AppError(404, `Empleado ${empleadoId} no encontrado`);
+  }
+
+  if (companiaId !== undefined && companiaId !== null) {
+    const compania = await prisma.companiaEnvio.findUnique({ where: { id: companiaId }, select: { id: true } });
+    if (!compania) throw new AppError(404, `Compañía de envío ${companiaId} no encontrada`);
+  }
 };
 
 // READ + filtros (cliente, empleado, rango de fechas) + JOIN
