@@ -11,9 +11,10 @@ export class AppError extends Error {
 }
 
 // Convierte el :id de la URL en número. Si no es válido responde 400.
-export const leerId = (valor: string): number => {
-  const id = Number(valor);
-  if (!Number.isInteger(id) || id <= 0) {
+export const leerId = (valor: string | string[] | undefined): number => {
+  const bruto = Array.isArray(valor) ? valor[0] : valor;
+  const id = Number(bruto);
+  if (typeof bruto !== 'string' || bruto.trim() === '' || !Number.isInteger(id) || id <= 0) {
     throw new AppError(400, 'El id debe ser un número entero positivo');
   }
   return id;

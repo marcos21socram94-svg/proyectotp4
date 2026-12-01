@@ -1,5 +1,5 @@
 // Esquema de Prisma: describe las tablas de la base de datos.
-// De acá Prisma genera el cliente (prisma generate) y puede crear las tablas (prisma db push).
+// De acá Prisma genera el cliente (prisma generate) y sincroniza las tablas (prisma db push).
 
 generator client {
   provider = "prisma-client-js"
@@ -10,74 +10,143 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Proveedor {
-  id        Int        @id @default(autoincrement())
-  nombre    String     @db.VarChar(40)
-  telefono  String     @db.VarChar(20)
-  correo    String     @db.VarChar(50)
-  productos Producto[]
+model Categoria {
+  id         Int        @id @default(autoincrement())
+  nombre     String     @unique @db.VarChar(50)
+  activo     Boolean    @default(true)
+  fechaBaja  DateTime?  @map("fecha_baja") @db.DateTime(0)
+  motivoBaja String?    @map("motivo_baja") @db.VarChar(120)
+  productos  Producto[]
 
+  @@map("categorias")
+}
+
+model Proveedor {
+  id               Int        @id @default(autoincrement())
+  nombre           String     @db.VarChar(40)
+  telefono         String     @db.VarChar(20)
+  correo           String     @db.VarChar(50)
+  rubroPrincipal   String?    @map("rubro_principal") @db.VarChar(50)
+  esPrincipalRubro Boolean    @default(false) @map("es_principal_rubro")
+  cuit             String?    @unique @db.VarChar(15)
+  codigoPostal     String?    @map("codigo_postal") @db.VarChar(10)
+  activo           Boolean    @default(true)
+  fechaBaja        DateTime?  @map("fecha_baja") @db.DateTime(0)
+  motivoBaja       String?    @map("motivo_baja") @db.VarChar(120)
+  productos        Producto[]
+
+  @@index([rubroPrincipal])
   @@map("proveedores")
 }
 
 model Producto {
-  id          Int             @id @default(autoincrement())
-  tipo        String          @db.VarChar(30)
-  nombre      String          @db.VarChar(30)
-  precio      Decimal         @default(0) @db.Decimal(10, 2)
-  vencimiento DateTime        @db.Date
-  proveedorId Int?            @map("id_proveedor")
-  proveedor   Proveedor?      @relation(fields: [proveedorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  detalles    DetallePedido[]
+  id           Int             @id @default(autoincrement())
+  sku          String          @unique @db.VarChar(40)
+  tipo         String          @db.VarChar(30)
+  nombre       String          @db.VarChar(80)
+  precio       Decimal         @default(0) @db.Decimal(10, 2)
+  stock        Int             @default(0)
+  vencimiento  DateTime        @db.Date
+  activo       Boolean         @default(true)
+  fechaBaja    DateTime?       @map("fecha_baja") @db.DateTime(0)
+  motivoBaja   String?         @map("motivo_baja") @db.VarChar(120)
+  categoriaId  Int?            @map("id_categoria")
+  categoria    Categoria?      @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  proveedorId  Int?            @map("id_proveedor")
+  proveedor    Proveedor?      @relation(fields: [proveedorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  detalles     DetallePedido[]
 
+  @@index([categoriaId])
   @@index([proveedorId])
   @@map("productos")
 }
 
 model Cliente {
-  id             Int      @id @default(autoincrement())
-  nombreApellido String   @map("nombre_apellido") @db.VarChar(50)
-  telefono       String   @db.VarChar(20)
-  dni            String   @unique @db.VarChar(20)
-  correo         String   @db.VarChar(50)
-  pedidos        Pedido[]
+  id                 Int       @id @default(autoincrement())
+  nombreApellido     String    @map("nombre_apellido") @db.VarChar(50)
+  nombreUsuario      String?   @unique @map("nombre_usuario") @db.VarChar(40)
+  fechaNacimiento    DateTime  @map("fecha_nacimiento") @db.Date
+  telefono           String    @db.VarChar(20)
+  dni                String    @unique @db.VarChar(20)
+  correo             String    @db.VarChar(50)
+  codigoPostal       String?   @map("codigo_postal") @db.VarChar(10)
+  cuitCuil           String?   @map("cuit_cuil") @db.VarChar(15)
+  condicionIva       String?   @map("condicion_iva") @db.VarChar(30)
+  tarjetaTitular     String?   @map("tarjeta_titular") @db.VarChar(60)
+  tarjetaUltimos4    String?   @map("tarjeta_ultimos4") @db.VarChar(4)
+  tarjetaVencimiento String?   @map("tarjeta_vencimiento") @db.VarChar(7)
+  tarjetaTipo        String?   @map("tarjeta_tipo") @db.VarChar(15)
+  tarjetaTokenRef    String?   @map("tarjeta_token_ref") @db.VarChar(60)
+  activo             Boolean   @default(true)
+  fechaBaja          DateTime? @map("fecha_baja") @db.DateTime(0)
+  motivoBaja         String?   @map("motivo_baja") @db.VarChar(120)
+  pedidos            Pedido[]
 
   @@map("clientes")
 }
 
 model Empleado {
-  id              Int      @id @default(autoincrement())
-  dni             String   @unique @db.VarChar(20)
-  fechaNacimiento DateTime @map("fecha_nacimiento") @db.Date
-  nombreApellido  String   @map("nombre_apellido") @db.VarChar(50)
-  correo          String   @db.VarChar(50)
-  telefono        String   @db.VarChar(20)
-  obraSocial      String   @map("obra_social") @db.VarChar(30)
+  id              Int       @id @default(autoincrement())
+  dni             String    @unique @db.VarChar(20)
+  fechaNacimiento DateTime  @map("fecha_nacimiento") @db.Date
+  nombreApellido  String    @map("nombre_apellido") @db.VarChar(50)
+  correo          String    @db.VarChar(50)
+  telefono        String    @db.VarChar(20)
+  codigoPostal    String?   @map("codigo_postal") @db.VarChar(10)
+  obraSocial      String    @map("obra_social") @db.VarChar(30)
+  rol             String    @default("VENDEDOR") @db.VarChar(20)
+  activo          Boolean   @default(true)
+  fechaBaja       DateTime? @map("fecha_baja") @db.DateTime(0)
+  motivoBaja      String?   @map("motivo_baja") @db.VarChar(120)
   pedidos         Pedido[]
 
   @@map("empleados")
 }
 
 model CompaniaEnvio {
-  id       Int      @id @default(autoincrement())
-  nombre   String   @db.VarChar(50)
-  correo   String   @db.VarChar(50)
-  telefono String   @db.VarChar(20)
-  pedidos  Pedido[]
+  id           Int       @id @default(autoincrement())
+  nombre       String    @db.VarChar(50)
+  correo       String    @db.VarChar(50)
+  telefono     String    @db.VarChar(20)
+  codigoPostal String?   @map("codigo_postal") @db.VarChar(10)
+  activo       Boolean   @default(true)
+  fechaBaja    DateTime? @map("fecha_baja") @db.DateTime(0)
+  motivoBaja   String?   @map("motivo_baja") @db.VarChar(120)
+  pedidos      Pedido[]
 
   @@map("companias_envio")
 }
 
 model Pedido {
-  id         Int             @id @default(autoincrement())
-  fecha      DateTime        @db.Date
-  clienteId  Int             @map("id_cliente")
-  companiaId Int?            @map("id_compania")
-  empleadoId Int             @map("id_empleado")
-  cliente    Cliente         @relation(fields: [clienteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  compania   CompaniaEnvio?  @relation(fields: [companiaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  empleado   Empleado        @relation(fields: [empleadoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  detalles   DetallePedido[]
+  id                    Int             @id @default(autoincrement())
+  fecha                 DateTime        @db.Date
+  estadoPedido          String          @default("CONFIRMADO") @map("estado_pedido") @db.VarChar(20)
+  clienteId             Int             @map("id_cliente")
+  companiaId            Int?            @map("id_compania")
+  empleadoId            Int             @map("id_empleado")
+  tipoEntrega           String?         @map("tipo_entrega") @db.VarChar(20)
+  domicilioEntrega      String?         @map("domicilio_entrega") @db.VarChar(120)
+  puntoRetiro           String?         @map("punto_retiro") @db.VarChar(80)
+  nombreReceptor        String?         @map("nombre_receptor") @db.VarChar(60)
+  dniReceptor           String?         @map("dni_receptor") @db.VarChar(20)
+  telefonoReceptor      String?         @map("telefono_receptor") @db.VarChar(20)
+  codigoGuia            String?         @unique @map("codigo_guia") @db.VarChar(40)
+  estadoEnvio           String?         @map("estado_envio") @db.VarChar(20)
+  tipoComprobante       String?         @map("tipo_comprobante") @db.VarChar(20)
+  numeroComprobante     String?         @unique @map("numero_comprobante") @db.VarChar(30)
+  cuitCuilFactura       String?         @map("cuit_cuil_factura") @db.VarChar(15)
+  condicionIvaFactura   String?         @map("condicion_iva_factura") @db.VarChar(30)
+  domicilioFiscalSnap   String?         @map("domicilio_fiscal_snap") @db.VarChar(120)
+  totalFacturaSnap      Decimal?        @map("total_factura_snap") @db.Decimal(12, 2)
+  estadoFactura         String?         @map("estado_factura") @db.VarChar(20)
+  medioPago             String?         @map("medio_pago") @db.VarChar(25)
+  estadoPago            String?         @map("estado_pago") @db.VarChar(20)
+  tarjetaUltimos4       String?         @map("tarjeta_ultimos4") @db.VarChar(4)
+  referenciaPago        String?         @map("referencia_pago") @db.VarChar(60)
+  cliente               Cliente         @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  compania              CompaniaEnvio?  @relation(fields: [companiaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  empleado              Empleado        @relation(fields: [empleadoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  detalles              DetallePedido[]
 
   @@index([clienteId])
   @@index([companiaId])
@@ -94,6 +163,7 @@ model DetallePedido {
   pedido         Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   producto       Producto @relation(fields: [productoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([pedidoId, productoId])
   @@index([pedidoId])
   @@index([productoId])
   @@map("detalle_pedidos")
