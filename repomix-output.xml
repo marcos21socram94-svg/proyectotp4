@@ -56,6 +56,7 @@ src/
     productoController.ts
     proveedorController.ts
   middlewares/
+    authRol.ts
     errorHandler.ts
   models/
     categoriaModel.ts
@@ -94,6 +95,7 @@ correcciones de pb.odt
 database.sql
 enlace teoria y correciones.odt
 esquema_relacional.jpg
+Guía — Bitácora de Problemas y Soluciones + Proceder de Pruebas (TP4).docx
 package.json
 postman_collection.json
 README.md
@@ -102,6 +104,81 @@ tsconfig.json
 
 <files>
 This section contains the contents of the repository's files.
+
+<file path="src/middlewares/authRol.ts">
+import { NextFunction, Request, Response } from 'express';
+import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
+
+export type RolEmpleado = 'ADMIN' | 'VENDEDOR' | 'REPARTIDOR' | 'DEPOSITO';
+
+const ROLES_VALIDOS: readonly RolEmpleado[] = ['ADMIN', 'VENDEDOR', 'REPARTIDOR', 'DEPOSITO'];
+
+declare global {
+  namespace Express {
+    interface Request {
+      rolEmpleado?: RolEmpleado;
+      empleadoOperadorId?: number;
+    }
+  }
+}
+
+export const resolverRol = async (req: Request, _res: Response, next: NextFunction) => {
+  try {
+    const headerRol = req.header('x-rol-empleado')?.trim().toUpperCase();
+    const headerEmpId = req.header('x-empleado-id')?.trim();
+
+    if (headerEmpId) {
+      const id = Number(headerEmpId);
+      if (!Number.isInteger(id) || id <= 0) {
+        throw new AppError(400, 'El encabezado x-empleado-id debe ser un entero positivo');
+      }
+      const emp = await prisma.empleado.findUnique({
+        where: { id },
+        select: { id: true, rol: true, activo: true },
+      });
+      if (!emp) throw new AppError(404, `Empleado operador ${id} no encontrado`);
+      if (!emp.activo) throw new AppError(403, 'El empleado operador está dado de baja');
+      const rolNormalizado = emp.rol.toUpperCase() as RolEmpleado;
+      req.rolEmpleado = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : 'VENDEDOR';
+      req.empleadoOperadorId = emp.id;
+      return next();
+    }
+
+    if (headerRol) {
+      if (!ROLES_VALIDOS.includes(headerRol as RolEmpleado)) {
+        throw new AppError(
+          400,
+          `Rol inválido en x-rol-empleado. Valores permitidos: ${ROLES_VALIDOS.join(', ')}`
+        );
+      }
+      req.rolEmpleado = headerRol as RolEmpleado;
+      return next();
+    }
+
+    // Por defecto en desarrollo/pruebas sin cabecera se asume ADMIN
+    req.rolEmpleado = 'ADMIN';
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const exigirRol = (...permitidos: RolEmpleado[]) => (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) => {
+  const rol = req.rolEmpleado ?? 'ADMIN';
+  if (!permitidos.includes(rol)) {
+    throw new AppError(
+      403,
+      `Acceso denegado: el rol ${rol} no tiene permiso para esta operación (requiere: ${permitidos.join(', ')})`
+    );
+  }
+  next();
+};
+</file>
 
 <file path="src/config/prisma.ts">
 import 'dotenv/config';
@@ -171,153 +248,6 @@ export const estadisticas = async (_req: Request, res: Response) => {
 };
 </file>
 
-<file path="src/controllers/clienteController.ts">
-import { Request, Response } from 'express';
-import * as modelo from '../models/clienteModel';
-import { AppError, leerId, texto } from '../utils/helpers';
-
-// CONTROLADOR de Clientes: recibe la petición HTTP, valida los datos,
-// le pide el trabajo al modelo y arma la respuesta. Los errores los atrapa el errorHandler.
-
-// GET /api/clientes   (filtros opcionales por URL)
-export const listar = async (req: Request, res: Response) => {
-  const lista = await modelo.listar({ nombre: texto(req.query.nombre), dni: texto(req.query.dni) });
-  res.json(lista);
-};
-
-// GET /api/clientes/:id
-export const obtener = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const item = await modelo.buscarPorId(id);
-  if (!item) throw new AppError(404, 'Cliente no encontrado');
-  res.json(item);
-};
-
-// POST /api/clientes
-export const crear = async (req: Request, res: Response) => {
-  // req.body ya llega validado y limpio desde la capa de validación
-  const nuevo = await modelo.crear(req.body);
-  res.status(201).json({ status: 'ok', mensaje: 'Cliente creado con éxito', data: nuevo });
-};
-
-// PUT /api/clientes/:id
-export const actualizar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const actualizado = await modelo.actualizar(id, req.body);
-  res.json({ status: 'ok', mensaje: 'Cliente actualizado con éxito', data: actualizado });
-};
-
-// DELETE /api/clientes/:id
-export const eliminar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  await modelo.eliminar(id);
-  res.json({ status: 'ok', mensaje: 'Cliente eliminado con éxito' });
-};
-
-// GET /api/clientes/estadisticas
-export const estadisticas = async (_req: Request, res: Response) => {
-  res.json(await modelo.estadisticas());
-};
-</file>
-
-<file path="src/controllers/empleadoController.ts">
-import { Request, Response } from 'express';
-import * as modelo from '../models/empleadoModel';
-import { AppError, leerId, texto } from '../utils/helpers';
-
-// CONTROLADOR de Empleados: recibe la petición HTTP, valida los datos,
-// le pide el trabajo al modelo y arma la respuesta. Los errores los atrapa el errorHandler.
-
-// GET /api/empleados   (filtros opcionales por URL)
-export const listar = async (req: Request, res: Response) => {
-  const lista = await modelo.listar({ nombre: texto(req.query.nombre), dni: texto(req.query.dni) });
-  res.json(lista);
-};
-
-// GET /api/empleados/:id
-export const obtener = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const item = await modelo.buscarPorId(id);
-  if (!item) throw new AppError(404, 'Empleado no encontrado');
-  res.json(item);
-};
-
-// POST /api/empleados
-export const crear = async (req: Request, res: Response) => {
-  // req.body ya llega validado y limpio desde la capa de validación
-  const nuevo = await modelo.crear(req.body);
-  res.status(201).json({ status: 'ok', mensaje: 'Empleado creado con éxito', data: nuevo });
-};
-
-// PUT /api/empleados/:id
-export const actualizar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const actualizado = await modelo.actualizar(id, req.body);
-  res.json({ status: 'ok', mensaje: 'Empleado actualizado con éxito', data: actualizado });
-};
-
-// DELETE /api/empleados/:id
-export const eliminar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  await modelo.eliminar(id);
-  res.json({ status: 'ok', mensaje: 'Empleado eliminado con éxito' });
-};
-
-// GET /api/empleados/estadisticas
-export const estadisticas = async (_req: Request, res: Response) => {
-  res.json(await modelo.estadisticas());
-};
-</file>
-
-<file path="src/controllers/envioController.ts">
-import { Request, Response } from 'express';
-import * as modelo from '../models/envioModel';
-import { AppError, leerId, texto } from '../utils/helpers';
-
-// CONTROLADOR de Compañías de envío: recibe la petición HTTP, valida los datos,
-// le pide el trabajo al modelo y arma la respuesta. Los errores los atrapa el errorHandler.
-
-// GET /api/envios   (filtros opcionales por URL)
-export const listar = async (req: Request, res: Response) => {
-  const lista = await modelo.listar({ nombre: texto(req.query.nombre) });
-  res.json(lista);
-};
-
-// GET /api/envios/:id
-export const obtener = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const item = await modelo.buscarPorId(id);
-  if (!item) throw new AppError(404, 'Compañía de envío no encontrada');
-  res.json(item);
-};
-
-// POST /api/envios
-export const crear = async (req: Request, res: Response) => {
-  // req.body ya llega validado y limpio desde la capa de validación
-  const nuevo = await modelo.crear(req.body);
-  res.status(201).json({ status: 'ok', mensaje: 'Compañía de envío creada con éxito', data: nuevo });
-};
-
-// PUT /api/envios/:id
-export const actualizar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const actualizado = await modelo.actualizar(id, req.body);
-  res.json({ status: 'ok', mensaje: 'Compañía de envío actualizada con éxito', data: actualizado });
-};
-
-// DELETE /api/envios/:id
-export const eliminar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  await modelo.eliminar(id);
-  res.json({ status: 'ok', mensaje: 'Compañía de envío eliminada con éxito' });
-};
-
-// GET /api/envios/estadisticas
-export const estadisticas = async (_req: Request, res: Response) => {
-  res.json(await modelo.estadisticas());
-};
-</file>
-
 <file path="src/controllers/informeController.ts">
 import { Request, Response } from 'express';
 import * as modelo from '../models/informeModel';
@@ -345,57 +275,84 @@ export const informeVentas = async (req: Request, res: Response) => {
 <file path="src/controllers/pedidoController.ts">
 import { Request, Response } from 'express';
 import * as modelo from '../models/pedidoModel';
-import * as productoModelo from '../models/productoModel';
-import { AppError, leerId, numero, fechaOpcional } from '../utils/helpers';
+import { RolEmpleado } from '../middlewares/authRol';
+import { AppError, fechaOpcional, leerId, numero, texto } from '../utils/helpers';
 
-// CONTROLADOR de Pedidos. Un pedido se crea junto con su lista de detalles (productos y cantidades).
+const proyectarPedidoPorRol = (pedido: any, rol: RolEmpleado) => {
+  if (!pedido) return pedido;
 
-// GET /api/pedidos?clienteId=1&empleadoId=2&desde=2026-09-01&hasta=2026-09-30
+  if (rol === 'REPARTIDOR') {
+    return {
+      id: pedido.id,
+      fecha: pedido.fecha,
+      estadoPedido: pedido.estadoPedido,
+      tipoEntrega: pedido.tipoEntrega,
+      domicilioEntrega: pedido.domicilioEntrega,
+      puntoRetiro: pedido.puntoRetiro,
+      nombreReceptor: pedido.nombreReceptor,
+      dniReceptor: pedido.dniReceptor,
+      telefonoReceptor: pedido.telefonoReceptor,
+      codigoGuia: pedido.codigoGuia,
+      estadoEnvio: pedido.estadoEnvio,
+      compania: pedido.compania,
+      detalles: Array.isArray(pedido.detalles)
+        ? pedido.detalles.map((d: any) => ({
+            productoId: d.productoId,
+            cantidad: d.cantidad,
+            producto: d.producto
+              ? { id: d.producto.id, sku: d.producto.sku, nombre: d.producto.nombre }
+              : undefined,
+          }))
+        : [],
+    };
+  }
+
+  if (rol === 'DEPOSITO') {
+    return {
+      id: pedido.id,
+      fecha: pedido.fecha,
+      estadoPedido: pedido.estadoPedido,
+      tipoEntrega: pedido.tipoEntrega,
+      puntoRetiro: pedido.puntoRetiro,
+      codigoGuia: pedido.codigoGuia,
+      estadoEnvio: pedido.estadoEnvio,
+      detalles: pedido.detalles,
+    };
+  }
+
+  return pedido;
+};
+
 export const listar = async (req: Request, res: Response) => {
+  const rol = req.rolEmpleado ?? 'ADMIN';
   const lista = await modelo.listar({
     clienteId: numero(req.query.clienteId),
     empleadoId: numero(req.query.empleadoId),
+    estadoPedido: texto(req.query.estadoPedido)?.toUpperCase(),
     desde: fechaOpcional(req.query.desde),
     hasta: fechaOpcional(req.query.hasta),
   });
-  res.json(lista);
+  res.json(lista.map((p) => proyectarPedidoPorRol(p, rol)));
 };
 
-// GET /api/pedidos/:id
 export const obtener = async (req: Request, res: Response) => {
+  const rol = req.rolEmpleado ?? 'ADMIN';
   const id = leerId(req.params.id);
   const pedido = await modelo.buscarPorId(id);
   if (!pedido) throw new AppError(404, 'Pedido no encontrado');
-  res.json(pedido);
+  res.json(proyectarPedidoPorRol(pedido, rol));
 };
 
-// POST /api/pedidos
-// body: { fecha, clienteId, empleadoId, companiaId (opcional), detalles: [{ productoId, cantidad, precioUnitario (opcional) }] }
-// La capa de validación ya revisó tipos, campos obligatorios y que no haya productos repetidos.
 export const crear = async (req: Request, res: Response) => {
   const { detalles, ...cabecera } = req.body;
-
-  // Antes de grabar se controla que existan el cliente, el empleado y la compañía,
-  // para responder un mensaje claro en lugar de un error genérico de la base.
-  await modelo.verificarRelaciones(cabecera.clienteId, cabecera.empleadoId, cabecera.companiaId);
-
-  const detallesListos: any[] = [];
-  for (const d of detalles) {
-    const producto = await productoModelo.buscarPorId(d.productoId);
-    if (!producto) throw new AppError(404, `Producto ${d.productoId} no encontrado`);
-    // Si no se envía precio, se guarda el precio actual del producto (precio "del momento de la compra")
-    detallesListos.push({
-      productoId: d.productoId,
-      cantidad: d.cantidad,
-      precioUnitario: d.precioUnitario ?? producto.precio,
-    });
-  }
-
-  const nuevo = await modelo.crear(cabecera, detallesListos);
-  res.status(201).json({ status: 'ok', mensaje: 'Pedido creado con éxito', data: nuevo });
+  const nuevo = await modelo.crearTransaccional(cabecera, detalles);
+  res.status(201).json({
+    status: 'ok',
+    mensaje: 'Pedido creado con éxito (stock descontado, precios congelados y snapshot guardado)',
+    data: nuevo,
+  });
 };
 
-// PUT /api/pedidos/:id   (modifica la cabecera: fecha, cliente, empleado o compañía)
 export const actualizar = async (req: Request, res: Response) => {
   const id = leerId(req.params.id);
   await modelo.verificarRelaciones(req.body.clienteId, req.body.empleadoId, req.body.companiaId);
@@ -403,96 +360,29 @@ export const actualizar = async (req: Request, res: Response) => {
   res.json({ status: 'ok', mensaje: 'Pedido actualizado con éxito', data: actualizado });
 };
 
-// DELETE /api/pedidos/:id
-export const eliminar = async (req: Request, res: Response) => {
+export const cancelar = async (req: Request, res: Response) => {
   const id = leerId(req.params.id);
-  await modelo.eliminar(id);
-  res.json({ status: 'ok', mensaje: 'Pedido eliminado con éxito' });
-};
-
-// GET /api/pedidos/estadisticas
-export const estadisticas = async (_req: Request, res: Response) => {
-  const [totalPedidos, detalle, pedidosPorCliente] = await modelo.estadisticas();
-  res.json({ totalPedidos, detalle, pedidosPorCliente });
-};
-</file>
-
-<file path="src/controllers/productoController.ts">
-import { Request, Response } from 'express';
-import * as modelo from '../models/productoModel';
-import { AppError, booleanoOpcional, leerId, numeroOpcional, texto } from '../utils/helpers';
-
-export const listar = async (req: Request, res: Response) => {
-  const lista = await modelo.listar({
-    nombre: texto(req.query.nombre),
-    sku: texto(req.query.sku),
-    categoriaId: numeroOpcional(req.query.categoriaId),
-    proveedorId: numeroOpcional(req.query.proveedorId),
-    incluirInactivos: booleanoOpcional(req.query.incluirInactivos),
-  });
-  res.json(lista);
-};
-
-export const obtener = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const item = await modelo.buscarPorId(id);
-  if (!item) throw new AppError(404, 'Producto no encontrado');
-  res.json(item);
-};
-
-export const crear = async (req: Request, res: Response) => {
-  const nuevo = await modelo.crear(req.body);
-  res.status(201).json({ status: 'ok', mensaje: 'Producto creado con éxito', data: nuevo });
-};
-
-export const actualizar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const actualizado = await modelo.actualizar(id, req.body);
-  res.json({ status: 'ok', mensaje: 'Producto actualizado con éxito', data: actualizado });
-};
-
-export const cambiarProveedor = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const { producto, proveedorAnterior, detallesHistoricosPreservados } = await modelo.cambiarProveedor(
-    id,
-    req.body.proveedorId,
-    req.body.precioNuevo
-  );
+  const cancelado = await modelo.cancelar(id, texto(req.body?.motivo));
   res.json({
     status: 'ok',
-    mensaje: `Proveedor cambiado de "${proveedorAnterior}" a "${producto.proveedor?.nombre}". Se conservaron ${detallesHistoricosPreservados} registros históricos sin alterar precios previos`,
-    data: producto,
+    mensaje: 'Pedido cancelado con éxito: se restituyó el stock y se anuló el comprobante conservando el historial',
+    data: cancelado,
   });
 };
 
 export const eliminar = async (req: Request, res: Response) => {
   const id = leerId(req.params.id);
-  const { producto, pedidosAsociados } = await modelo.darDeBaja(id, texto(req.body?.motivoBaja));
+  const cancelado = await modelo.eliminar(id);
   res.json({
     status: 'ok',
-    mensaje: `Producto dado de baja con éxito. Se conservan ${pedidosAsociados} apariciones en pedidos históricos`,
-    data: producto,
-  });
-};
-
-export const reactivar = async (req: Request, res: Response) => {
-  const id = leerId(req.params.id);
-  const reactivado = await modelo.reactivar(id);
-  res.json({ status: 'ok', mensaje: 'Producto reactivado con éxito', data: reactivado });
-};
-
-export const ajustarPrecios = async (req: Request, res: Response) => {
-  const { porcentaje, categoriaId } = req.body;
-  const afectados = await modelo.ajustarPrecios(porcentaje, categoriaId);
-  res.json({
-    status: 'ok',
-    mensaje: `Precios ajustados en ${porcentaje}% sobre productos activos`,
-    productosActualizados: Number(afectados),
+    mensaje: 'Pedido cancelado con éxito: se conservó el historial y se restituyó el stock',
+    data: cancelado,
   });
 };
 
 export const estadisticas = async (_req: Request, res: Response) => {
-  res.json(await modelo.estadisticas());
+  const [totalPedidos, detalle, pedidosPorCliente] = await modelo.estadisticas();
+  res.json({ totalPedidos, detalle, pedidosPorCliente });
 };
 </file>
 
@@ -558,145 +448,8 @@ export const estadisticas = () =>
   });
 </file>
 
-<file path="src/models/clienteModel.ts">
-import { Prisma } from '@prisma/client';
-import { prisma } from '../config/prisma';
-
-// MODELO de Clientes: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
-
-type Filtros = { nombre?: string; dni?: string };
-
-// READ + filtros + JOIN (include)
-export const listar = (filtros: Filtros) =>
-  prisma.cliente.findMany({
-    where: {
-      nombreApellido: { contains: filtros.nombre },
-      dni: filtros.dni,
-    },
-    include: { _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-
-// READ de un registro, con JOIN a las tablas relacionadas
-export const buscarPorId = (id: number) =>
-  prisma.cliente.findUnique({ where: { id }, include: { pedidos: true } });
-
-// CREATE
-export const crear = (datos: Prisma.ClienteUncheckedCreateInput) =>
-  prisma.cliente.create({ data: datos });
-
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
-export const actualizar = (id: number, datos: Prisma.ClienteUncheckedUpdateInput) =>
-  prisma.cliente.update({ where: { id }, data: datos });
-
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.cliente.delete({ where: { id } });
-
-// Agregación: cantidad de pedidos de cada cliente (_count)
-export const estadisticas = () =>
-  prisma.cliente.findMany({
-    select: { id: true, nombreApellido: true, _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-</file>
-
-<file path="src/models/empleadoModel.ts">
-import { Prisma } from '@prisma/client';
-import { prisma } from '../config/prisma';
-
-// MODELO de Empleados: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
-
-type Filtros = { nombre?: string; dni?: string };
-
-// READ + filtros + JOIN (include)
-export const listar = (filtros: Filtros) =>
-  prisma.empleado.findMany({
-    where: {
-      nombreApellido: { contains: filtros.nombre },
-      dni: filtros.dni,
-    },
-    include: { _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-
-// READ de un registro, con JOIN a las tablas relacionadas
-export const buscarPorId = (id: number) =>
-  prisma.empleado.findUnique({ where: { id }, include: { pedidos: true } });
-
-// CREATE
-export const crear = (datos: Prisma.EmpleadoUncheckedCreateInput) =>
-  prisma.empleado.create({ data: datos });
-
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
-export const actualizar = (id: number, datos: Prisma.EmpleadoUncheckedUpdateInput) =>
-  prisma.empleado.update({ where: { id }, data: datos });
-
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.empleado.delete({ where: { id } });
-
-// Agregación: cantidad de pedidos (ventas) que hizo cada empleado (_count)
-export const estadisticas = () =>
-  prisma.empleado.findMany({
-    select: { id: true, nombreApellido: true, _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-</file>
-
-<file path="src/models/envioModel.ts">
-import { Prisma } from '@prisma/client';
-import { prisma } from '../config/prisma';
-
-// MODELO de Compañías de envío: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
-
-type Filtros = { nombre?: string };
-
-// READ + filtros + JOIN (include)
-export const listar = (filtros: Filtros) =>
-  prisma.companiaEnvio.findMany({
-    where: {
-      nombre: { contains: filtros.nombre }
-    },
-    include: { _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-
-// READ de un registro, con JOIN a las tablas relacionadas
-export const buscarPorId = (id: number) =>
-  prisma.companiaEnvio.findUnique({ where: { id }, include: { pedidos: true } });
-
-// CREATE
-export const crear = (datos: Prisma.CompaniaEnvioUncheckedCreateInput) =>
-  prisma.companiaEnvio.create({ data: datos });
-
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
-export const actualizar = (id: number, datos: Prisma.CompaniaEnvioUncheckedUpdateInput) =>
-  prisma.companiaEnvio.update({ where: { id }, data: datos });
-
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.companiaEnvio.delete({ where: { id } });
-
-// Agregación: cantidad de pedidos que transportó cada compañía (_count)
-export const estadisticas = () =>
-  prisma.companiaEnvio.findMany({
-    select: { id: true, nombre: true, _count: { select: { pedidos: true } } },
-    orderBy: { id: 'asc' },
-  });
-</file>
-
 <file path="src/models/informeModel.ts">
 import { prisma } from '../config/prisma';
-
-// MODELO del informe: consultas en SQL PURO con $queryRaw (consigna 3.4).
-// $queryRaw se usa para SELECT y devuelve un ARRAY de filas (objetos).
-// Se escribe con "tagged template": las variables ${...} NO se pegan al texto, viajan como parámetros.
-// MySQL devuelve los resultados de SUM/CAST como BigInt, que no se puede sumar con números comunes
-// ni convertir a JSON. Por eso, al final, pasamos esos valores a Number.
 
 type FilaVenta = {
   pedido: number;
@@ -707,9 +460,14 @@ type FilaVenta = {
   total: number;
 };
 
-type FilaProducto = { producto: string; tipo: string; unidades: number; recaudado: number };
+type FilaProducto = {
+  producto: string;
+  categoria: string;
+  tipo: string;
+  unidades: number;
+  recaudado: number;
+};
 
-// Ventas por pedido (JOIN de 4 tablas + SUM + GROUP BY), filtradas por rango de fechas
 export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVenta[]> => {
   const filas = await prisma.$queryRaw<FilaVenta[]>`
     SELECT p.id AS pedido,
@@ -722,7 +480,9 @@ export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVen
     JOIN clientes c ON c.id = p.id_cliente
     JOIN empleados e ON e.id = p.id_empleado
     JOIN detalle_pedidos d ON d.id_pedido = p.id
-    WHERE p.fecha >= ${desde} AND p.fecha <= ${hasta}
+    WHERE p.fecha >= ${desde}
+      AND p.fecha <= ${hasta}
+      AND p.estado_pedido <> 'CANCELADO'
     GROUP BY p.id, p.fecha, c.nombre_apellido, e.nombre_apellido
     ORDER BY p.fecha DESC`;
 
@@ -734,16 +494,19 @@ export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVen
   }));
 };
 
-// Los 5 productos más vendidos (JOIN + SUM + GROUP BY + ORDER BY + LIMIT)
 export const productosMasVendidos = async (): Promise<FilaProducto[]> => {
   const filas = await prisma.$queryRaw<FilaProducto[]>`
     SELECT pr.nombre AS producto,
+           COALESCE(cat.nombre, pr.tipo) AS categoria,
            pr.tipo AS tipo,
            CAST(SUM(d.cantidad) AS SIGNED) AS unidades,
            CAST(SUM(d.cantidad * d.precio_unitario) AS DOUBLE) AS recaudado
     FROM detalle_pedidos d
+    JOIN pedidos p ON p.id = d.id_pedido
     JOIN productos pr ON pr.id = d.id_producto
-    GROUP BY pr.id, pr.nombre, pr.tipo
+    LEFT JOIN categorias cat ON cat.id = pr.id_categoria
+    WHERE p.estado_pedido <> 'CANCELADO'
+    GROUP BY pr.id, pr.nombre, cat.nombre, pr.tipo
     ORDER BY unidades DESC
     LIMIT 5`;
 
@@ -753,215 +516,6 @@ export const productosMasVendidos = async (): Promise<FilaProducto[]> => {
     recaudado: Number(f.recaudado),
   }));
 };
-</file>
-
-<file path="src/models/productoModel.ts">
-import { Prisma } from '@prisma/client';
-import { prisma } from '../config/prisma';
-import { AppError } from '../utils/helpers';
-
-type Filtros = {
-  nombre?: string;
-  sku?: string;
-  categoriaId?: number;
-  proveedorId?: number;
-  incluirInactivos?: boolean;
-};
-
-const validarReferenciasActivas = async (categoriaId?: number | null, proveedorId?: number | null) => {
-  if (categoriaId !== undefined && categoriaId !== null) {
-    const categoria = await prisma.categoria.findUnique({ where: { id: categoriaId } });
-    if (!categoria) throw new AppError(404, `Categoría ${categoriaId} no encontrada`);
-    if (!categoria.activo) {
-      throw new AppError(400, `La categoría "${categoria.nombre}" está dada de baja`);
-    }
-    return categoria;
-  }
-
-  if (proveedorId !== undefined && proveedorId !== null) {
-    const proveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
-    if (!proveedor) throw new AppError(404, `Proveedor ${proveedorId} no encontrado`);
-    if (!proveedor.activo) {
-      throw new AppError(400, `El proveedor "${proveedor.nombre}" está dado de baja`);
-    }
-  }
-  return null;
-};
-
-export const listar = (filtros: Filtros) =>
-  prisma.producto.findMany({
-    where: {
-      activo: filtros.incluirInactivos ? undefined : true,
-      nombre: filtros.nombre ? { contains: filtros.nombre } : undefined,
-      sku: filtros.sku ? { contains: filtros.sku } : undefined,
-      categoriaId: filtros.categoriaId,
-      proveedorId: filtros.proveedorId,
-    },
-    include: {
-      categoria: { select: { id: true, nombre: true, activo: true } },
-      proveedor: {
-        select: {
-          id: true,
-          nombre: true,
-          rubroPrincipal: true,
-          esPrincipalRubro: true,
-          activo: true,
-        },
-      },
-    },
-    orderBy: { id: 'asc' },
-  });
-
-export const buscarPorId = (id: number) =>
-  prisma.producto.findUnique({
-    where: { id },
-    include: {
-      categoria: true,
-      proveedor: true,
-      _count: { select: { detalles: true } },
-    },
-  });
-
-export const crear = async (datos: Prisma.ProductoUncheckedCreateInput) => {
-  const categoria = await validarReferenciasActivas(datos.categoriaId, null);
-  await validarReferenciasActivas(null, datos.proveedorId);
-
-  return prisma.producto.create({
-    data: {
-      ...datos,
-      sku: datos.sku.trim().toUpperCase(),
-      tipo: datos.tipo ?? categoria?.nombre ?? 'General',
-      vencimiento: new Date(datos.vencimiento),
-    },
-    include: {
-      categoria: { select: { id: true, nombre: true } },
-      proveedor: { select: { id: true, nombre: true } },
-    },
-  });
-};
-
-export const actualizar = async (id: number, datos: Prisma.ProductoUncheckedUpdateInput) => {
-  const existente = await prisma.producto.findUnique({ where: { id } });
-  if (!existente) throw new AppError(404, 'Producto no encontrado');
-
-  let nombreCategoria: string | undefined;
-  if (typeof datos.categoriaId === 'number') {
-    const categoria = await validarReferenciasActivas(datos.categoriaId, null);
-    nombreCategoria = categoria?.nombre;
-  }
-  if (typeof datos.proveedorId === 'number') {
-    await validarReferenciasActivas(null, datos.proveedorId);
-  }
-
-  return prisma.producto.update({
-    where: { id },
-    data: {
-      ...datos,
-      sku: typeof datos.sku === 'string' ? datos.sku.trim().toUpperCase() : undefined,
-      tipo: typeof datos.tipo === 'string' ? datos.tipo : nombreCategoria,
-      vencimiento: datos.vencimiento ? new Date(datos.vencimiento as string | Date) : undefined,
-    },
-    include: {
-      categoria: { select: { id: true, nombre: true } },
-      proveedor: { select: { id: true, nombre: true } },
-    },
-  });
-};
-
-// Reasigna proveedor ante faltantes sin alterar los precios históricos congelados en detalle_pedidos
-export const cambiarProveedor = async (id: number, proveedorId: number, precioNuevo?: number) => {
-  const producto = await prisma.producto.findUnique({
-    where: { id },
-    include: {
-      proveedor: { select: { id: true, nombre: true } },
-      _count: { select: { detalles: true } },
-    },
-  });
-  if (!producto) throw new AppError(404, 'Producto no encontrado');
-
-  const nuevoProveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
-  if (!nuevoProveedor) throw new AppError(404, `Proveedor ${proveedorId} no encontrado`);
-  if (!nuevoProveedor.activo) {
-    throw new AppError(400, `El proveedor "${nuevoProveedor.nombre}" está dado de baja`);
-  }
-
-  const actualizado = await prisma.producto.update({
-    where: { id },
-    data: {
-      proveedorId,
-      precio: precioNuevo !== undefined ? precioNuevo : undefined,
-    },
-    include: {
-      categoria: { select: { id: true, nombre: true } },
-      proveedor: {
-        select: { id: true, nombre: true, rubroPrincipal: true, esPrincipalRubro: true },
-      },
-    },
-  });
-
-  return {
-    producto: actualizado,
-    proveedorAnterior: producto.proveedor?.nombre ?? 'Sin proveedor',
-    detallesHistoricosPreservados: producto._count.detalles,
-  };
-};
-
-export const darDeBaja = async (id: number, motivoBaja?: string) => {
-  const existente = await prisma.producto.findUnique({
-    where: { id },
-    include: { _count: { select: { detalles: true } } },
-  });
-  if (!existente) throw new AppError(404, 'Producto no encontrado');
-
-  const producto = await prisma.producto.update({
-    where: { id },
-    data: {
-      activo: false,
-      fechaBaja: new Date(),
-      motivoBaja: motivoBaja ?? 'Baja lógica de producto',
-    },
-  });
-
-  return { producto, pedidosAsociados: existente._count.detalles };
-};
-
-export const reactivar = (id: number) =>
-  prisma.producto.update({
-    where: { id },
-    data: { activo: true, fechaBaja: null, motivoBaja: null },
-  });
-
-// SQL puro con $executeRaw: actualiza precios solo en productos activos (opcionalmente por categoría)
-export const ajustarPrecios = async (porcentaje: number, categoriaId?: number) => {
-  const factor = 1 + porcentaje / 100;
-  if (factor <= 0) {
-    throw new AppError(400, 'El porcentaje no puede dejar el precio en 0 o negativo');
-  }
-
-  if (categoriaId !== undefined) {
-    return prisma.$executeRaw`
-      UPDATE productos
-      SET precio = ROUND(precio * ${factor}, 2)
-      WHERE activo = 1 AND id_categoria = ${categoriaId}
-    `;
-  }
-
-  return prisma.$executeRaw`
-    UPDATE productos
-    SET precio = ROUND(precio * ${factor}, 2)
-    WHERE activo = 1
-  `;
-};
-
-export const estadisticas = () =>
-  prisma.producto.aggregate({
-    where: { activo: true },
-    _count: { id: true },
-    _avg: { precio: true },
-    _min: { precio: true },
-    _max: { precio: true },
-    _sum: { stock: true },
-  });
 </file>
 
 <file path="src/routes/categoriaRoutes.ts">
@@ -991,69 +545,6 @@ router.delete('/:id', validarId, eliminar);
 export default router;
 </file>
 
-<file path="src/routes/clienteRoutes.ts">
-import { Router } from 'express';
-import { listar, obtener, crear, actualizar, eliminar, estadisticas } from '../controllers/clienteController';
-
-import { validarId } from '../validations/validador';
-import { validarCrearCliente, validarActualizarCliente } from '../validations/clienteValidation';
-
-// RUTAS de Clientes: solo conectan cada URL + método HTTP con su función del controlador.
-// Cada ruta pasa primero por la CAPA DE VALIDACIÓN (middlewares validar...) y recién después llega al controlador.
-const router = Router();
-
-router.get('/', listar);
-router.get('/estadisticas', estadisticas); // va antes de '/:id' para que no se confunda con un id
-router.get('/:id', validarId, obtener);
-router.post('/', validarCrearCliente, crear);
-router.put('/:id', validarId, validarActualizarCliente, actualizar);
-router.delete('/:id', validarId, eliminar);
-
-export default router;
-</file>
-
-<file path="src/routes/empleadoRoutes.ts">
-import { Router } from 'express';
-import { listar, obtener, crear, actualizar, eliminar, estadisticas } from '../controllers/empleadoController';
-
-import { validarId } from '../validations/validador';
-import { validarCrearEmpleado, validarActualizarEmpleado } from '../validations/empleadoValidation';
-
-// RUTAS de Empleados: solo conectan cada URL + método HTTP con su función del controlador.
-// Cada ruta pasa primero por la CAPA DE VALIDACIÓN (middlewares validar...) y recién después llega al controlador.
-const router = Router();
-
-router.get('/', listar);
-router.get('/estadisticas', estadisticas); // va antes de '/:id' para que no se confunda con un id
-router.get('/:id', validarId, obtener);
-router.post('/', validarCrearEmpleado, crear);
-router.put('/:id', validarId, validarActualizarEmpleado, actualizar);
-router.delete('/:id', validarId, eliminar);
-
-export default router;
-</file>
-
-<file path="src/routes/envioRoutes.ts">
-import { Router } from 'express';
-import { listar, obtener, crear, actualizar, eliminar, estadisticas } from '../controllers/envioController';
-
-import { validarId } from '../validations/validador';
-import { validarCrearEnvio, validarActualizarEnvio } from '../validations/envioValidation';
-
-// RUTAS de Compañías de envío: solo conectan cada URL + método HTTP con su función del controlador.
-// Cada ruta pasa primero por la CAPA DE VALIDACIÓN (middlewares validar...) y recién después llega al controlador.
-const router = Router();
-
-router.get('/', listar);
-router.get('/estadisticas', estadisticas); // va antes de '/:id' para que no se confunda con un id
-router.get('/:id', validarId, obtener);
-router.post('/', validarCrearEnvio, crear);
-router.put('/:id', validarId, validarActualizarEnvio, actualizar);
-router.delete('/:id', validarId, eliminar);
-
-export default router;
-</file>
-
 <file path="src/routes/informeRoutes.ts">
 import { Router } from 'express';
 import { informeVentas } from '../controllers/informeController';
@@ -1067,57 +558,34 @@ export default router;
 
 <file path="src/routes/pedidoRoutes.ts">
 import { Router } from 'express';
-import { listar, obtener, crear, actualizar, eliminar, estadisticas } from '../controllers/pedidoController';
-
-import { validarId } from '../validations/validador';
-import { validarCrearPedido, validarActualizarPedido } from '../validations/pedidoValidation';
-
-// RUTAS de Pedidos: solo conectan cada URL + método HTTP con su función del controlador.
-// Cada ruta pasa primero por la CAPA DE VALIDACIÓN (middlewares validar...) y recién después llega al controlador.
-const router = Router();
-
-router.get('/', listar);
-router.get('/estadisticas', estadisticas); // va antes de '/:id' para que no se confunda con un id
-router.get('/:id', validarId, obtener);
-router.post('/', validarCrearPedido, crear);
-router.put('/:id', validarId, validarActualizarPedido, actualizar);
-router.delete('/:id', validarId, eliminar);
-
-export default router;
-</file>
-
-<file path="src/routes/productoRoutes.ts">
-import { Router } from 'express';
 import {
   listar,
   obtener,
   crear,
   actualizar,
-  cambiarProveedor,
+  cancelar,
   eliminar,
-  reactivar,
-  ajustarPrecios,
   estadisticas,
-} from '../controllers/productoController';
+} from '../controllers/pedidoController';
+import { exigirRol, resolverRol } from '../middlewares/authRol';
 import { validarId } from '../validations/validador';
 import {
-  validarCrearProducto,
-  validarActualizarProducto,
-  validarCambioProveedor,
-  validarAjustePrecios,
-} from '../validations/productoValidation';
+  validarCrearPedido,
+  validarActualizarPedido,
+  validarCancelarPedido,
+} from '../validations/pedidoValidation';
 
 const router = Router();
 
+router.use(resolverRol);
+
 router.get('/', listar);
-router.get('/estadisticas', estadisticas);
+router.get('/estadisticas', exigirRol('ADMIN', 'VENDEDOR'), estadisticas);
 router.get('/:id', validarId, obtener);
-router.post('/', validarCrearProducto, crear);
-router.post('/ajustar-precios', validarAjustePrecios, ajustarPrecios);
-router.put('/:id', validarId, validarActualizarProducto, actualizar);
-router.patch('/:id/proveedor', validarId, validarCambioProveedor, cambiarProveedor);
-router.patch('/:id/reactivar', validarId, reactivar);
-router.delete('/:id', validarId, eliminar);
+router.post('/', exigirRol('ADMIN', 'VENDEDOR'), validarCrearPedido, crear);
+router.put('/:id', exigirRol('ADMIN', 'VENDEDOR', 'REPARTIDOR', 'DEPOSITO'), validarId, validarActualizarPedido, actualizar);
+router.patch('/:id/cancelar', exigirRol('ADMIN', 'VENDEDOR'), validarId, validarCancelarPedido, cancelar);
+router.delete('/:id', exigirRol('ADMIN'), validarId, eliminar);
 
 export default router;
 </file>
@@ -1135,57 +603,77 @@ export const validarCrearCategoria = validarBody(reglas);
 export const validarActualizarCategoria = validarBody(reglas, true);
 </file>
 
-<file path="src/validations/clienteValidation.ts">
-import { Reglas, validarBody } from './validador';
-
-// Reglas de Clientes (largos iguales a los de prisma/schema.prisma)
-const reglas: Reglas = {
-  nombreApellido: { tipo: 'texto', requerido: true, largoMax: 50 },
-  telefono: { tipo: 'telefono', requerido: true, largoMax: 20 },
-  dni: { tipo: 'dni', requerido: true },
-  correo: { tipo: 'email', requerido: true, largoMax: 50 },
-};
-
-export const validarCrearCliente = validarBody(reglas);
-export const validarActualizarCliente = validarBody(reglas, true);
-</file>
-
-<file path="src/validations/envioValidation.ts">
-import { Reglas, validarBody } from './validador';
-
-// Reglas de Compañías de envío (largos iguales a los de prisma/schema.prisma)
-const reglas: Reglas = {
-  nombre: { tipo: 'texto', requerido: true, largoMax: 50 },
-  correo: { tipo: 'email', requerido: true, largoMax: 50 },
-  telefono: { tipo: 'telefono', requerido: true, largoMax: 20 },
-};
-
-export const validarCrearEnvio = validarBody(reglas);
-export const validarActualizarEnvio = validarBody(reglas, true);
-</file>
-
 <file path="src/validations/pedidoValidation.ts">
-import { Reglas, validarBody, validarObjeto, validarCon } from './validador';
+import { Reglas, sanitizarTarjetaNueva, validarBody, validarCon, validarObjeto } from './validador';
 
-// Reglas de la cabecera del pedido
+const ESTADOS_PEDIDO = ['CONFIRMADO', 'PREPARACION', 'ENVIADO', 'ENTREGADO', 'CANCELADO'] as const;
+const TIPOS_ENTREGA = ['DOMICILIO', 'PUNTO_RETIRO'] as const;
+const ESTADOS_ENVIO = ['PENDIENTE', 'DESPACHADO', 'ENTREGADO', 'CANCELADO'] as const;
+const TIPOS_COMPROBANTE = ['FACTURA_A', 'FACTURA_B', 'FACTURA_C', 'TICKET'] as const;
+const ESTADOS_FACTURA = ['EMITIDA', 'ANULADA'] as const;
+const MEDIOS_PAGO = [
+  'EFECTIVO',
+  'TRANSFERENCIA',
+  'TARJETA_DEBITO',
+  'TARJETA_CREDITO',
+  'DINERO_CUENTA',
+  'LINEA_CREDITO',
+] as const;
+const ESTADOS_PAGO = ['PENDIENTE', 'APROBADO', 'RECHAZADO', 'REEMBOLSADO'] as const;
+
 const reglasCabecera: Reglas = {
   fecha: { tipo: 'fecha', requerido: true },
+  estadoPedido: { tipo: 'enum', valoresPermitidos: ESTADOS_PEDIDO },
   clienteId: { tipo: 'entero', requerido: true, min: 1 },
   empleadoId: { tipo: 'entero', requerido: true, min: 1 },
   companiaId: { tipo: 'entero', min: 1, nullable: true },
+  tipoEntrega: { tipo: 'enum', valoresPermitidos: TIPOS_ENTREGA, nullable: true },
+  domicilioEntrega: { tipo: 'texto', largoMax: 120, nullable: true },
+  puntoRetiro: { tipo: 'texto', largoMax: 80, nullable: true },
+  nombreReceptor: { tipo: 'texto', largoMax: 60, soloLetras: true, nullable: true },
+  dniReceptor: { tipo: 'dni', nullable: true },
+  telefonoReceptor: { tipo: 'telefono', largoMax: 20, nullable: true },
+  codigoGuia: { tipo: 'texto', largoMax: 40, sinEspacios: true, nullable: true },
+  estadoEnvio: { tipo: 'enum', valoresPermitidos: ESTADOS_ENVIO, nullable: true },
+  tipoComprobante: { tipo: 'enum', valoresPermitidos: TIPOS_COMPROBANTE, nullable: true },
+  numeroComprobante: { tipo: 'texto', largoMax: 30, nullable: true },
+  cuitCuilFactura: { tipo: 'cuit', nullable: true },
+  condicionIvaFactura: { tipo: 'texto', largoMax: 30, nullable: true },
+  domicilioFiscalSnap: { tipo: 'texto', largoMax: 120, nullable: true },
+  estadoFactura: { tipo: 'enum', valoresPermitidos: ESTADOS_FACTURA, nullable: true },
+  medioPago: { tipo: 'enum', valoresPermitidos: MEDIOS_PAGO, nullable: true },
+  estadoPago: { tipo: 'enum', valoresPermitidos: ESTADOS_PAGO, nullable: true },
+  referenciaPago: { tipo: 'texto', largoMax: 60, nullable: true },
 };
 
-// Reglas de cada renglón del detalle
 const reglasDetalle: Reglas = {
   productoId: { tipo: 'entero', requerido: true, min: 1 },
   cantidad: { tipo: 'entero', requerido: true, min: 1 },
   precioUnitario: { tipo: 'decimal', min: 0 },
 };
 
-// POST /api/pedidos: valida la cabecera y la lista de detalles
+const reglasCancelar: Reglas = {
+  motivo: { tipo: 'texto', largoMax: 120, nullable: true },
+};
+
 export const validarCrearPedido = validarCon((body) => {
-  const { detalles, ...cabecera } = body ?? {};
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return { limpio: {}, errores: ['El body debe ser un objeto JSON'] };
+  }
+
+  const { detalles, tarjeta, ...cabecera } = body as Record<string, unknown>;
   const r = validarObjeto(cabecera, reglasCabecera);
+
+  if (tarjeta !== undefined && tarjeta !== null) {
+    const resTarjeta = sanitizarTarjetaNueva(tarjeta, 'tarjeta.');
+    r.errores.push(...resTarjeta.errores);
+    if (resTarjeta.limpio) {
+      r.limpio.tarjetaUltimos4 = resTarjeta.limpio.tarjetaUltimos4;
+      if (!r.limpio.referenciaPago) {
+        r.limpio.referenciaPago = resTarjeta.limpio.tarjetaTokenRef;
+      }
+    }
+  }
 
   if (!Array.isArray(detalles) || detalles.length === 0) {
     r.errores.push('detalles debe ser una lista con al menos un producto');
@@ -1199,11 +687,12 @@ export const validarCrearPedido = validarCon((body) => {
     const rd = validarObjeto(d, reglasDetalle, false, `detalles[${i}].`);
     r.errores.push(...rd.errores);
 
-    // Un mismo producto no puede repetirse en el pedido: si se quiere más, se suma la cantidad
     const productoId = rd.limpio.productoId as number | undefined;
     if (productoId !== undefined) {
       if (vistos.has(productoId)) {
-        r.errores.push(`El producto ${productoId} está repetido en el detalle. Cargalo una sola vez con la cantidad total`);
+        r.errores.push(
+          `El producto ${productoId} está repetido en el detalle. Cargalo una sola vez con la cantidad total`
+        );
       }
       vistos.add(productoId);
     }
@@ -1213,65 +702,8 @@ export const validarCrearPedido = validarCon((body) => {
   return { limpio: { ...r.limpio, detalles: limpios }, errores: r.errores };
 });
 
-// PUT /api/pedidos/:id: solo la cabecera
 export const validarActualizarPedido = validarBody(reglasCabecera, true);
-</file>
-
-<file path="src/validations/productoValidation.ts">
-import { NextFunction, Request, Response } from 'express';
-import { Reglas, validarBody } from './validador';
-
-const reglas: Reglas = {
-  sku: { tipo: 'texto', requerido: true, largoMax: 40 },
-  tipo: { tipo: 'texto', largoMax: 30 },
-  nombre: { tipo: 'texto', requerido: true, largoMax: 80 },
-  precio: { tipo: 'numero', requerido: true, minimo: 0 },
-  stock: { tipo: 'numero', minimo: 0 },
-  vencimiento: { tipo: 'fecha', requerido: true },
-  categoriaId: { tipo: 'numero', requerido: true, minimo: 1 },
-  proveedorId: { tipo: 'numero', minimo: 1, nullable: true },
-  activo: { tipo: 'booleano' },
-  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
-};
-
-const reglasCambioProveedor: Reglas = {
-  proveedorId: { tipo: 'numero', requerido: true, minimo: 1 },
-  precioNuevo: { tipo: 'numero', minimo: 0 },
-};
-
-const reglasAjustePrecios: Reglas = {
-  porcentaje: { tipo: 'numero', requerido: true },
-  categoriaId: { tipo: 'numero', minimo: 1 },
-  tipo: { tipo: 'texto', largoMax: 30 },
-};
-
-const validarDetallesProducto = (req: Request, res: Response, next: NextFunction) => {
-  const errores: string[] = [];
-  const { sku, stock, categoriaId, proveedorId } = req.body ?? {};
-
-  if (typeof sku === 'string' && /\s/.test(sku.trim())) {
-    errores.push('sku: no puede contener espacios');
-  }
-  if (stock !== undefined && stock !== null && !Number.isInteger(stock)) {
-    errores.push('stock: debe ser un número entero');
-  }
-  if (categoriaId !== undefined && categoriaId !== null && !Number.isInteger(categoriaId)) {
-    errores.push('categoriaId: debe ser un número entero');
-  }
-  if (proveedorId !== undefined && proveedorId !== null && !Number.isInteger(proveedorId)) {
-    errores.push('proveedorId: debe ser un número entero');
-  }
-
-  if (errores.length > 0) {
-    return res.status(400).json({ status: 'error', mensaje: 'Datos inválidos', errores });
-  }
-  next();
-};
-
-export const validarCrearProducto = [validarBody(reglas), validarDetallesProducto];
-export const validarActualizarProducto = [validarBody(reglas, true), validarDetallesProducto];
-export const validarCambioProveedor = [validarBody(reglasCambioProveedor), validarDetallesProducto];
-export const validarAjustePrecios = [validarBody(reglasAjustePrecios), validarDetallesProducto];npm
+export const validarCancelarPedido = validarBody(reglasCancelar, true);
 </file>
 
 <file path="src/server.ts">
@@ -3904,6 +3336,52 @@ INSERT INTO detalle_pedidos (id, id_pedido, id_producto, cantidad, precio_unitar
 }
 </file>
 
+<file path="README.md">
+# Distribuidora Backend — API REST (Node.js, Express, TypeScript, Prisma y MySQL)
+
+Backend desarrollado para la gestión operativa y comercial de una distribuidora (**TP4 — Programación Backend**, Tecnicatura Superior en Desarrollo de Software Full Stack — IPAP Río Negro).
+
+## Stack Tecnológico
+
+* **Runtime y lenguaje:** Node.js + TypeScript (`npm run build`, `npm run dev`, `npm start`)
+* **Framework HTTP:** Express.js
+* **ORM y base de datos:** Prisma ORM sobre MySQL (gestionado localmente con XAMPP)
+* **Pruebas de endpoints:** Postman
+
+## Arquitectura y Modelo de Datos
+
+La base de datos está modelada en `prisma/schema.prisma` con 8 entidades principales y relaciones con integridad referencial (`onDelete: Restrict` en vínculos históricos):
+
+1. **`Categoria` (`categorias`):** clasificación de productos con alta, edición, baja lógica y reactivación.
+2. **`Proveedor` (`proveedores`):** datos del proveedor, rubros asociados, baja lógica con motivo/fecha y reactivación.
+3. **`Producto` (`productos`):** código `sku` único y normalizado en mayúsculas, `precio`, `stock`, `fechaVencimiento`, vinculación a `Categoria` y `Proveedor`, reasignación de proveedor conservando precios históricos de pedidos, ajuste masivo de precios con `$executeRaw` y baja lógica.
+4. **`Cliente` (`clientes`):** validación de mayoría de edad ($\ge 18$ años por calendario en UTC), unicidad de `dni` (con aviso de recuperación si el registro está inactivo), código postal, baja lógica y reactivación.
+5. **`Empleado` (`empleados`):** validación de mayoría de edad ($\ge 18$ años por calendario en UTC), `dni` único, `rol` (`ADMIN`, `VENDEDOR`, `REPARTIDOR`, `DEPOSITO`), baja lógica y reactivación.
+6. **`CompaniaEnvio` (`companias_envio`):** empresas de transporte/logística, código postal, baja lógica y reactivación.
+7. **`Pedido` (`pedidos`):** cabecera de operación con estado (`CONFIRMADO`, `PREPARACION`, `ENVIADO`, `ENTREGADO`, `CANCELADO`), logística de entrega/receptor/guía, snapshot de facturación (`tipoComprobante`, `numeroComprobante`, `cuitCuilFactura`, `condicionIvaFactura`, `domicilioFiscalSnap`, `totalFacturaSnap`, `estadoFactura`) y datos de pago (`medioPago`, `estadoPago`, `tarjetaUltimos4`, `referenciaPago`).
+8. **`DetallePedido` (`detalle_pedidos`):** renglones por pedido con restricción única compuesta `@@unique([pedidoId, productoId])`, `cantidad` y `precioUnitario` congelado al momento de la venta.
+
+## Reglas de Negocio Clave
+
+* **Mayoría de edad ($\ge 18$ años):** se valida al registrar (`POST`) o modificar fecha de nacimiento (`PUT`) en clientes y empleados mediante cálculo exacto por calendario en UTC; no se recalcula en cada compra.
+* **Sanitización de tarjetas:** los datos de tarjeta (`numero`, `cvv`, `titular`, `vencimiento`, `tipo`) se validan en memoria al ingresar; se descartan `numero` completo y `cvv` antes de persistir, conservando únicamente `tarjetaUltimos4` y una referencia tokenizada (`tarjetaTokenRef`).
+* **Baja lógica y reactivación:** entidades como clientes, empleados, compañías, categorías, proveedores y productos utilizan `activo`, `fechaBaja` y `motivoBaja` para preservar la integridad histórica.
+* **Transacciones atómicas en pedidos (`POST /api/pedidos`):** dentro de `prisma.$transaction`, verifica que cliente, empleado, compañía (si aplica) y productos estén activos, valida stock disponible, descuenta stock, congela `precioUnitario` y arma el snapshot fiscal y de pago. Si falta stock o falla cualquier paso, hace `rollback` completo.
+* **Cancelación con restitución (`PATCH /api/pedidos/:id/cancelar`):** marca el pedido como `CANCELADO`, anula el comprobante (`estadoFactura: "ANULADA"`), actualiza estado de envío/pago según corresponda y devuelve las unidades al `stock` de cada producto sin borrar el historial.
+* **Control y proyección por rol (`src/middlewares/authRol.ts`):** soporta cabecera `x-rol-empleado` (`ADMIN`, `VENDEDOR`, `REPARTIDOR`, `DEPOSITO`) o `x-empleado-id` (por defecto `ADMIN` si no se envía). Restringe operaciones sensibles y proyecta solo los campos correspondientes a cada rol al consultar pedidos.
+* **Informes SQL (`GET /api/informes/ventas`):** utiliza `prisma.$queryRaw` con `JOIN` a `categorias` y excluye pedidos en estado `CANCELADO`.
+
+## Puesta en Marcha Local
+
+1. Iniciar **MySQL** desde XAMPP.
+2. Configurar `.env` con `DATABASE_URL` apuntando a la base MySQL local.
+3. Instalar dependencias y preparar base de datos:
+   ```bash
+   npm install
+   npx prisma db push
+   npx prisma db seed
+</file>
+
 <file path="prisma/schema.prisma">
 // Esquema de Prisma: describe las tablas de la base de datos.
 // De acá Prisma genera el cliente (prisma generate) y sincroniza las tablas (prisma db push).
@@ -4403,6 +3881,246 @@ main()
   .finally(() => prisma.$disconnect());
 </file>
 
+<file path="src/controllers/clienteController.ts">
+import { Request, Response } from 'express';
+import * as modelo from '../models/clienteModel';
+import { AppError, booleanoOpcional, leerId, texto } from '../utils/helpers';
+
+export const listar = async (req: Request, res: Response) => {
+  const lista = await modelo.listar({
+    nombre: texto(req.query.nombre),
+    dni: texto(req.query.dni),
+    codigoPostal: texto(req.query.codigoPostal),
+    incluirInactivos: booleanoOpcional(req.query.incluirInactivos),
+  });
+  res.json(lista);
+};
+
+export const obtener = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const item = await modelo.buscarPorId(id);
+  if (!item) throw new AppError(404, 'Cliente no encontrado');
+  res.json(item);
+};
+
+export const crear = async (req: Request, res: Response) => {
+  const nuevo = await modelo.crear(req.body);
+  res.status(201).json({ status: 'ok', mensaje: 'Cliente creado con éxito', data: nuevo });
+};
+
+export const actualizar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const actualizado = await modelo.actualizar(id, req.body);
+  res.json({ status: 'ok', mensaje: 'Cliente actualizado con éxito', data: actualizado });
+};
+
+export const eliminar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const { cliente, pedidosAsociados } = await modelo.darDeBaja(id, texto(req.body?.motivoBaja));
+  res.json({
+    status: 'ok',
+    mensaje: `Cliente dado de baja con éxito. Se conservan ${pedidosAsociados} pedidos históricos asociados`,
+    data: cliente,
+  });
+};
+
+export const reactivar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const reactivado = await modelo.reactivar(id);
+  res.json({ status: 'ok', mensaje: 'Cliente reactivado con éxito', data: reactivado });
+};
+
+export const estadisticas = async (_req: Request, res: Response) => {
+  res.json(await modelo.estadisticas());
+};
+</file>
+
+<file path="src/controllers/empleadoController.ts">
+import { Request, Response } from 'express';
+import * as modelo from '../models/empleadoModel';
+import { AppError, booleanoOpcional, leerId, texto } from '../utils/helpers';
+
+export const listar = async (req: Request, res: Response) => {
+  const lista = await modelo.listar({
+    nombre: texto(req.query.nombre),
+    dni: texto(req.query.dni),
+    rol: texto(req.query.rol)?.toUpperCase(),
+    incluirInactivos: booleanoOpcional(req.query.incluirInactivos),
+  });
+  res.json(lista);
+};
+
+export const obtener = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const item = await modelo.buscarPorId(id);
+  if (!item) throw new AppError(404, 'Empleado no encontrado');
+  res.json(item);
+};
+
+export const crear = async (req: Request, res: Response) => {
+  const nuevo = await modelo.crear(req.body);
+  res.status(201).json({ status: 'ok', mensaje: 'Empleado creado con éxito', data: nuevo });
+};
+
+export const actualizar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const actualizado = await modelo.actualizar(id, req.body);
+  res.json({ status: 'ok', mensaje: 'Empleado actualizado con éxito', data: actualizado });
+};
+
+export const eliminar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const { empleado, pedidosAsociados } = await modelo.darDeBaja(id, texto(req.body?.motivoBaja));
+  res.json({
+    status: 'ok',
+    mensaje: `Empleado dado de baja con éxito. Se conservan ${pedidosAsociados} pedidos históricos asociados`,
+    data: empleado,
+  });
+};
+
+export const reactivar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const reactivado = await modelo.reactivar(id);
+  res.json({ status: 'ok', mensaje: 'Empleado reactivado con éxito', data: reactivado });
+};
+
+export const estadisticas = async (_req: Request, res: Response) => {
+  res.json(await modelo.estadisticas());
+};
+</file>
+
+<file path="src/controllers/envioController.ts">
+import { Request, Response } from 'express';
+import * as modelo from '../models/envioModel';
+import { AppError, booleanoOpcional, leerId, texto } from '../utils/helpers';
+
+export const listar = async (req: Request, res: Response) => {
+  const lista = await modelo.listar({
+    nombre: texto(req.query.nombre),
+    codigoPostal: texto(req.query.codigoPostal),
+    incluirInactivos: booleanoOpcional(req.query.incluirInactivos),
+  });
+  res.json(lista);
+};
+
+export const obtener = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const item = await modelo.buscarPorId(id);
+  if (!item) throw new AppError(404, 'Compañía de envío no encontrada');
+  res.json(item);
+};
+
+export const crear = async (req: Request, res: Response) => {
+  const nuevo = await modelo.crear(req.body);
+  res.status(201).json({ status: 'ok', mensaje: 'Compañía de envío creada con éxito', data: nuevo });
+};
+
+export const actualizar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const actualizado = await modelo.actualizar(id, req.body);
+  res.json({ status: 'ok', mensaje: 'Compañía de envío actualizada con éxito', data: actualizado });
+};
+
+export const eliminar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const { compania, pedidosAsociados } = await modelo.darDeBaja(id, texto(req.body?.motivoBaja));
+  res.json({
+    status: 'ok',
+    mensaje: `Compañía de envío dada de baja con éxito. Se conservan ${pedidosAsociados} pedidos históricos asociados`,
+    data: compania,
+  });
+};
+
+export const reactivar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const reactivada = await modelo.reactivar(id);
+  res.json({ status: 'ok', mensaje: 'Compañía de envío reactivada con éxito', data: reactivada });
+};
+
+export const estadisticas = async (_req: Request, res: Response) => {
+  res.json(await modelo.estadisticas());
+};
+</file>
+
+<file path="src/controllers/productoController.ts">
+import { Request, Response } from 'express';
+import * as modelo from '../models/productoModel';
+import { AppError, booleanoOpcional, leerId, numeroOpcional, texto } from '../utils/helpers';
+
+export const listar = async (req: Request, res: Response) => {
+  const lista = await modelo.listar({
+    nombre: texto(req.query.nombre),
+    sku: texto(req.query.sku),
+    categoriaId: numeroOpcional(req.query.categoriaId),
+    proveedorId: numeroOpcional(req.query.proveedorId),
+    incluirInactivos: booleanoOpcional(req.query.incluirInactivos),
+  });
+  res.json(lista);
+};
+
+export const obtener = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const item = await modelo.buscarPorId(id);
+  if (!item) throw new AppError(404, 'Producto no encontrado');
+  res.json(item);
+};
+
+export const crear = async (req: Request, res: Response) => {
+  const nuevo = await modelo.crear(req.body);
+  res.status(201).json({ status: 'ok', mensaje: 'Producto creado con éxito', data: nuevo });
+};
+
+export const actualizar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const actualizado = await modelo.actualizar(id, req.body);
+  res.json({ status: 'ok', mensaje: 'Producto actualizado con éxito', data: actualizado });
+};
+
+export const cambiarProveedor = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const { producto, proveedorAnterior, detallesHistoricosPreservados } = await modelo.cambiarProveedor(
+    id,
+    req.body.proveedorId,
+    req.body.precioNuevo
+  );
+  res.json({
+    status: 'ok',
+    mensaje: `Proveedor cambiado de "${proveedorAnterior}" a "${producto.proveedor?.nombre}". Se conservaron ${detallesHistoricosPreservados} registros históricos sin alterar precios previos`,
+    data: producto,
+  });
+};
+
+export const eliminar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const { producto, pedidosAsociados } = await modelo.darDeBaja(id, texto(req.body?.motivoBaja));
+  res.json({
+    status: 'ok',
+    mensaje: `Producto dado de baja con éxito. Se conservan ${pedidosAsociados} apariciones en pedidos históricos`,
+    data: producto,
+  });
+};
+
+export const reactivar = async (req: Request, res: Response) => {
+  const id = leerId(req.params.id);
+  const reactivado = await modelo.reactivar(id);
+  res.json({ status: 'ok', mensaje: 'Producto reactivado con éxito', data: reactivado });
+};
+
+export const ajustarPrecios = async (req: Request, res: Response) => {
+  const { porcentaje, categoriaId } = req.body;
+  const afectados = await modelo.ajustarPrecios(porcentaje, categoriaId);
+  res.json({
+    status: 'ok',
+    mensaje: `Precios ajustados en ${porcentaje}% sobre productos activos`,
+    productosActualizados: Number(afectados),
+  });
+};
+
+export const estadisticas = async (_req: Request, res: Response) => {
+  res.json(await modelo.estadisticas());
+};
+</file>
+
 <file path="src/controllers/proveedorController.ts">
 import { Request, Response } from 'express';
 import * as modelo from '../models/proveedorModel';
@@ -4526,57 +4244,350 @@ export const errorHandler = (err: any, _req: Request, res: Response, _next: Next
 };
 </file>
 
+<file path="src/models/clienteModel.ts">
+import { Prisma } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
+
+type Filtros = {
+  nombre?: string;
+  dni?: string;
+  codigoPostal?: string;
+  incluirInactivos?: boolean;
+};
+
+export const listar = (filtros: Filtros) =>
+  prisma.cliente.findMany({
+    where: {
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombreApellido: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      dni: filtros.dni,
+      codigoPostal: filtros.codigoPostal,
+    },
+    include: { _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+
+export const buscarPorId = (id: number) =>
+  prisma.cliente.findUnique({
+    where: { id },
+    include: { pedidos: { orderBy: { fecha: 'desc' } } },
+  });
+
+export const crear = async (datos: Prisma.ClienteUncheckedCreateInput) => {
+  const existente = await prisma.cliente.findUnique({ where: { dni: datos.dni } });
+  if (existente) {
+    if (!existente.activo) {
+      throw new AppError(
+        400,
+        `Ya existe una cuenta dada de baja con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido}). Podés recuperarla mediante PATCH /api/clientes/${existente.id}/reactivar`
+      );
+    }
+    throw new AppError(
+      400,
+      `Ya existe un cliente registrado con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido}). Utilizá la cuenta existente sin duplicar el DNI`
+    );
+  }
+
+  return prisma.cliente.create({
+    data: {
+      ...datos,
+      fechaNacimiento: new Date(datos.fechaNacimiento),
+    },
+  });
+};
+
+export const actualizar = async (id: number, datos: Prisma.ClienteUncheckedUpdateInput) => {
+  const existente = await prisma.cliente.findUnique({ where: { id } });
+  if (!existente) throw new AppError(404, 'Cliente no encontrado');
+
+  return prisma.cliente.update({
+    where: { id },
+    data: {
+      ...datos,
+      fechaNacimiento: datos.fechaNacimiento
+        ? new Date(datos.fechaNacimiento as string | Date)
+        : undefined,
+    },
+  });
+};
+
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.cliente.findUnique({
+    where: { id },
+    include: { _count: { select: { pedidos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Cliente no encontrado');
+
+  const cliente = await prisma.cliente.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de cliente',
+    },
+  });
+
+  return { cliente, pedidosAsociados: existente._count.pedidos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.cliente.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
+export const estadisticas = () =>
+  prisma.cliente.findMany({
+    where: { activo: true },
+    select: { id: true, nombreApellido: true, _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+</file>
+
+<file path="src/models/empleadoModel.ts">
+import { Prisma } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
+
+type Filtros = {
+  nombre?: string;
+  dni?: string;
+  rol?: string;
+  incluirInactivos?: boolean;
+};
+
+export const listar = (filtros: Filtros) =>
+  prisma.empleado.findMany({
+    where: {
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombreApellido: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      dni: filtros.dni,
+      rol: filtros.rol,
+    },
+    include: { _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+
+export const buscarPorId = (id: number) =>
+  prisma.empleado.findUnique({
+    where: { id },
+    include: { pedidos: { orderBy: { fecha: 'desc' } } },
+  });
+
+export const crear = async (datos: Prisma.EmpleadoUncheckedCreateInput) => {
+  const existente = await prisma.empleado.findUnique({ where: { dni: datos.dni } });
+  if (existente) {
+    if (!existente.activo) {
+      throw new AppError(
+        400,
+        `Ya existe un empleado dado de baja con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido}). Podés reactivarlo mediante PATCH /api/empleados/${existente.id}/reactivar`
+      );
+    }
+    throw new AppError(
+      400,
+      `Ya existe un empleado registrado con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido})`
+    );
+  }
+
+  return prisma.empleado.create({
+    data: {
+      ...datos,
+      fechaNacimiento: new Date(datos.fechaNacimiento),
+    },
+  });
+};
+
+export const actualizar = async (id: number, datos: Prisma.EmpleadoUncheckedUpdateInput) => {
+  const existente = await prisma.empleado.findUnique({ where: { id } });
+  if (!existente) throw new AppError(404, 'Empleado no encontrado');
+
+  return prisma.empleado.update({
+    where: { id },
+    data: {
+      ...datos,
+      fechaNacimiento: datos.fechaNacimiento
+        ? new Date(datos.fechaNacimiento as string | Date)
+        : undefined,
+    },
+  });
+};
+
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.empleado.findUnique({
+    where: { id },
+    include: { _count: { select: { pedidos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Empleado no encontrado');
+
+  const empleado = await prisma.empleado.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de empleado',
+    },
+  });
+
+  return { empleado, pedidosAsociados: existente._count.pedidos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.empleado.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
+export const estadisticas = () =>
+  prisma.empleado.findMany({
+    where: { activo: true },
+    select: { id: true, nombreApellido: true, rol: true, _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+</file>
+
+<file path="src/models/envioModel.ts">
+import { Prisma } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
+
+type Filtros = {
+  nombre?: string;
+  codigoPostal?: string;
+  incluirInactivos?: boolean;
+};
+
+export const listar = (filtros: Filtros) =>
+  prisma.companiaEnvio.findMany({
+    where: {
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombre: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      codigoPostal: filtros.codigoPostal,
+    },
+    include: { _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+
+export const buscarPorId = (id: number) =>
+  prisma.companiaEnvio.findUnique({
+    where: { id },
+    include: { pedidos: { orderBy: { fecha: 'desc' } } },
+  });
+
+export const crear = (datos: Prisma.CompaniaEnvioUncheckedCreateInput) =>
+  prisma.companiaEnvio.create({ data: datos });
+
+export const actualizar = (id: number, datos: Prisma.CompaniaEnvioUncheckedUpdateInput) =>
+  prisma.companiaEnvio.update({ where: { id }, data: datos });
+
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.companiaEnvio.findUnique({
+    where: { id },
+    include: { _count: { select: { pedidos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Compañía de envío no encontrada');
+
+  const compania = await prisma.companiaEnvio.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de compañía de envío',
+    },
+  });
+
+  return { compania, pedidosAsociados: existente._count.pedidos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.companiaEnvio.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
+export const estadisticas = () =>
+  prisma.companiaEnvio.findMany({
+    where: { activo: true },
+    select: { id: true, nombre: true, _count: { select: { pedidos: true } } },
+    orderBy: { id: 'asc' },
+  });
+</file>
+
 <file path="src/models/pedidoModel.ts">
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { AppError } from '../utils/helpers';
 
-// MODELO de Pedidos: única capa que habla con la base de datos (a través de Prisma).
+type Filtros = {
+  clienteId?: number;
+  empleadoId?: number;
+  estadoPedido?: string;
+  desde?: Date;
+  hasta?: Date;
+};
 
-type Filtros = { clienteId?: number; empleadoId?: number; desde?: Date; hasta?: Date };
-
-type DetalleNuevo = {
+type DetalleEntrada = {
   productoId: number;
   cantidad: number;
-  precioUnitario: Prisma.Decimal | number | string;
+  precioUnitario?: Prisma.Decimal | number | string;
 };
 
-// JOIN: trae junto al pedido su cliente, empleado, compañía de envío y el detalle con el nombre del producto
 const incluir = {
-  cliente: { select: { id: true, nombreApellido: true } },
-  empleado: { select: { id: true, nombreApellido: true } },
-  compania: { select: { id: true, nombre: true } },
-  detalles: { include: { producto: { select: { id: true, nombre: true } } } },
+  cliente: {
+    select: {
+      id: true,
+      nombreApellido: true,
+      dni: true,
+      cuitCuil: true,
+      condicionIva: true,
+      codigoPostal: true,
+    },
+  },
+  empleado: { select: { id: true, nombreApellido: true, rol: true } },
+  compania: { select: { id: true, nombre: true, telefono: true } },
+  detalles: {
+    include: {
+      producto: { select: { id: true, sku: true, nombre: true, stock: true } },
+    },
+  },
 };
 
-// Verifica que existan el cliente, el empleado y (si se envía) la compañía de envío
 export const verificarRelaciones = async (
   clienteId?: number,
   empleadoId?: number,
   companiaId?: number | null
 ): Promise<void> => {
   if (clienteId !== undefined) {
-    const cliente = await prisma.cliente.findUnique({ where: { id: clienteId }, select: { id: true } });
+    const cliente = await prisma.cliente.findUnique({ where: { id: clienteId } });
     if (!cliente) throw new AppError(404, `Cliente ${clienteId} no encontrado`);
+    if (!cliente.activo) {
+      throw new AppError(400, `El cliente "${cliente.nombreApellido}" está dado de baja`);
+    }
   }
 
   if (empleadoId !== undefined) {
-    const empleado = await prisma.empleado.findUnique({ where: { id: empleadoId }, select: { id: true } });
+    const empleado = await prisma.empleado.findUnique({ where: { id: empleadoId } });
     if (!empleado) throw new AppError(404, `Empleado ${empleadoId} no encontrado`);
+    if (!empleado.activo) {
+      throw new AppError(400, `El empleado "${empleado.nombreApellido}" está dado de baja`);
+    }
   }
 
   if (companiaId !== undefined && companiaId !== null) {
-    const compania = await prisma.companiaEnvio.findUnique({ where: { id: companiaId }, select: { id: true } });
+    const compania = await prisma.companiaEnvio.findUnique({ where: { id: companiaId } });
     if (!compania) throw new AppError(404, `Compañía de envío ${companiaId} no encontrada`);
+    if (!compania.activo) {
+      throw new AppError(400, `La compañía de envío "${compania.nombre}" está dada de baja`);
+    }
   }
 };
 
-// READ + filtros (cliente, empleado, rango de fechas) + JOIN
 export const listar = (filtros: Filtros) =>
   prisma.pedido.findMany({
     where: {
       clienteId: filtros.clienteId,
       empleadoId: filtros.empleadoId,
+      estadoPedido: filtros.estadoPedido,
       fecha: { gte: filtros.desde, lte: filtros.hasta },
     },
     include: incluir,
@@ -4586,38 +4597,403 @@ export const listar = (filtros: Filtros) =>
 export const buscarPorId = (id: number) =>
   prisma.pedido.findUnique({ where: { id }, include: incluir });
 
-// CREATE: crea el pedido y sus detalles juntos (Prisma lo hace en una sola transacción)
-export const crear = (
-  datos: { fecha: Date; clienteId: number; empleadoId: number; companiaId?: number | null },
-  detalles: DetalleNuevo[]
+// Transacción atómica: valida entidades y stock, descuenta stock, congela precio y snapshot fiscal
+export const crearTransaccional = async (
+  cabecera: {
+    fecha: Date;
+    estadoPedido?: string;
+    clienteId: number;
+    empleadoId: number;
+    companiaId?: number | null;
+    tipoEntrega?: string | null;
+    domicilioEntrega?: string | null;
+    puntoRetiro?: string | null;
+    nombreReceptor?: string | null;
+    dniReceptor?: string | null;
+    telefonoReceptor?: string | null;
+    codigoGuia?: string | null;
+    estadoEnvio?: string | null;
+    tipoComprobante?: string | null;
+    numeroComprobante?: string | null;
+    cuitCuilFactura?: string | null;
+    condicionIvaFactura?: string | null;
+    domicilioFiscalSnap?: string | null;
+    estadoFactura?: string | null;
+    medioPago?: string | null;
+    estadoPago?: string | null;
+    tarjetaUltimos4?: string | null;
+    referenciaPago?: string | null;
+  },
+  detalles: DetalleEntrada[]
 ) =>
-  prisma.pedido.create({
-    data: { ...datos, detalles: { create: detalles } },
-    include: incluir,
+  prisma.$transaction(async (tx) => {
+    const cliente = await tx.cliente.findUnique({ where: { id: cabecera.clienteId } });
+    if (!cliente) throw new AppError(404, `Cliente ${cabecera.clienteId} no encontrado`);
+    if (!cliente.activo) {
+      throw new AppError(400, `El cliente "${cliente.nombreApellido}" está dado de baja`);
+    }
+
+    const empleado = await tx.empleado.findUnique({ where: { id: cabecera.empleadoId } });
+    if (!empleado) throw new AppError(404, `Empleado ${cabecera.empleadoId} no encontrado`);
+    if (!empleado.activo) {
+      throw new AppError(400, `El empleado "${empleado.nombreApellido}" está dado de baja`);
+    }
+
+    if (cabecera.companiaId !== undefined && cabecera.companiaId !== null) {
+      const compania = await tx.companiaEnvio.findUnique({ where: { id: cabecera.companiaId } });
+      if (!compania) throw new AppError(404, `Compañía de envío ${cabecera.companiaId} no encontrada`);
+      if (!compania.activo) {
+        throw new AppError(400, `La compañía de envío "${compania.nombre}" está dada de baja`);
+      }
+    }
+
+    const detallesPreparados: { productoId: number; cantidad: number; precioUnitario: number }[] = [];
+    let totalCalculado = 0;
+
+    for (const d of detalles) {
+      const producto = await tx.producto.findUnique({ where: { id: d.productoId } });
+      if (!producto) throw new AppError(404, `Producto ${d.productoId} no encontrado`);
+      if (!producto.activo) {
+        throw new AppError(400, `El producto "${producto.nombre}" está dado de baja`);
+      }
+      if (producto.stock < d.cantidad) {
+        throw new AppError(
+          400,
+          `Stock insuficiente para "${producto.nombre}" (SKU ${producto.sku}): disponible ${producto.stock}, solicitado ${d.cantidad}`
+        );
+      }
+
+      const actualizadoStock = await tx.producto.updateMany({
+        where: { id: producto.id, stock: { gte: d.cantidad } },
+        data: { stock: { decrement: d.cantidad } },
+      });
+      if (actualizadoStock.count === 0) {
+        throw new AppError(400, `Stock insuficiente para "${producto.nombre}" al confirmar el pedido`);
+      }
+
+      const precioCongelado =
+        d.precioUnitario !== undefined ? Number(d.precioUnitario) : Number(producto.precio);
+
+      totalCalculado += precioCongelado * d.cantidad;
+      detallesPreparados.push({
+        productoId: producto.id,
+        cantidad: d.cantidad,
+        precioUnitario: precioCongelado,
+      });
+    }
+
+    const tipoEntrega = cabecera.tipoEntrega ?? 'DOMICILIO';
+    const domicilioDefault =
+      tipoEntrega === 'DOMICILIO'
+        ? cabecera.domicilioEntrega ??
+          (cliente.codigoPostal ? `Domicilio registrado (CP ${cliente.codigoPostal})` : 'Domicilio del cliente')
+        : cabecera.domicilioEntrega ?? null;
+
+    const sufijo = Date.now().toString(36).toUpperCase();
+
+    return tx.pedido.create({
+      data: {
+        fecha: cabecera.fecha,
+        estadoPedido: cabecera.estadoPedido ?? 'CONFIRMADO',
+        clienteId: cliente.id,
+        companiaId: cabecera.companiaId ?? null,
+        empleadoId: empleado.id,
+        tipoEntrega,
+        domicilioEntrega: domicilioDefault,
+        puntoRetiro: tipoEntrega === 'PUNTO_RETIRO' ? cabecera.puntoRetiro ?? 'Sucursal Central' : cabecera.puntoRetiro ?? null,
+        nombreReceptor: cabecera.nombreReceptor ?? cliente.nombreApellido,
+        dniReceptor: cabecera.dniReceptor ?? cliente.dni,
+        telefonoReceptor: cabecera.telefonoReceptor ?? cliente.telefono,
+        codigoGuia: cabecera.codigoGuia ?? `GUIA-${sufijo}`,
+        estadoEnvio: cabecera.estadoEnvio ?? 'PENDIENTE',
+        tipoComprobante: cabecera.tipoComprobante ?? 'FACTURA_B',
+        numeroComprobante: cabecera.numeroComprobante ?? `0001-${sufijo}`,
+        cuitCuilFactura: cabecera.cuitCuilFactura ?? cliente.cuitCuil ?? null,
+        condicionIvaFactura: cabecera.condicionIvaFactura ?? cliente.condicionIva ?? 'Consumidor Final',
+        domicilioFiscalSnap:
+          cabecera.domicilioFiscalSnap ??
+          `${cliente.nombreApellido} (DNI ${cliente.dni}, CP ${cliente.codigoPostal ?? 'N/A'})`,
+        totalFacturaSnap: totalCalculado,
+        estadoFactura: cabecera.estadoFactura ?? 'EMITIDA',
+        medioPago: cabecera.medioPago ?? 'EFECTIVO',
+        estadoPago: cabecera.estadoPago ?? 'APROBADO',
+        tarjetaUltimos4: cabecera.tarjetaUltimos4 ?? cliente.tarjetaUltimos4 ?? null,
+        referenciaPago: cabecera.referenciaPago ?? cliente.tarjetaTokenRef ?? `PAG-${sufijo}`,
+        detalles: { create: detallesPreparados },
+      },
+      include: incluir,
+    });
   });
 
-// UPDATE de la cabecera del pedido
-export const actualizar = (id: number, datos: Prisma.PedidoUncheckedUpdateInput) =>
-  prisma.pedido.update({ where: { id }, data: datos, include: incluir });
+// Cancelación transaccional: restituye el stock y anula el comprobante sin borrar historial
+export const cancelar = async (id: number, _motivo?: string) =>
+  prisma.$transaction(async (tx) => {
+    const pedido = await tx.pedido.findUnique({
+      where: { id },
+      include: { detalles: true },
+    });
+    if (!pedido) throw new AppError(404, 'Pedido no encontrado');
+    if (pedido.estadoPedido === 'CANCELADO') {
+      throw new AppError(400, 'El pedido ya se encuentra cancelado');
+    }
 
-// DELETE: al borrar el pedido se borran sus detalles (ON DELETE CASCADE)
-export const eliminar = (id: number) => prisma.pedido.delete({ where: { id } });
+    for (const det of pedido.detalles) {
+      await tx.producto.update({
+        where: { id: det.productoId },
+        data: { stock: { increment: det.cantidad } },
+      });
+    }
 
-// Agregaciones: total de pedidos (count), unidades y precio promedio (aggregate) y pedidos por cliente (groupBy)
+    return tx.pedido.update({
+      where: { id },
+      data: {
+        estadoPedido: 'CANCELADO',
+        estadoEnvio: pedido.estadoEnvio === 'ENTREGADO' ? pedido.estadoEnvio : 'CANCELADO',
+        estadoFactura: 'ANULADA',
+        estadoPago: pedido.estadoPago === 'APROBADO' ? 'REEMBOLSADO' : pedido.estadoPago,
+      },
+      include: incluir,
+    });
+  });
+
+export const actualizar = async (id: number, datos: Prisma.PedidoUncheckedUpdateInput) => {
+  const existente = await prisma.pedido.findUnique({ where: { id } });
+  if (!existente) throw new AppError(404, 'Pedido no encontrado');
+  if (existente.estadoPedido === 'CANCELADO') {
+    throw new AppError(400, 'No se puede modificar un pedido cancelado');
+  }
+
+  return prisma.pedido.update({ where: { id }, data: datos, include: incluir });
+};
+
+// Conserva el historial ante cancelación; si se llama DELETE se cancela reponiendo stock
+export const eliminar = (id: number) => cancelar(id, 'Cancelación solicitada por DELETE');
+
 export const estadisticas = () =>
   prisma.$transaction([
-    prisma.pedido.count(),
+    prisma.pedido.count({ where: { estadoPedido: { not: 'CANCELADO' } } }),
     prisma.detallePedido.aggregate({
+      where: { pedido: { estadoPedido: { not: 'CANCELADO' } } },
       _sum: { cantidad: true },
       _avg: { precioUnitario: true },
       _count: { _all: true },
     }),
     prisma.pedido.groupBy({
       by: ['clienteId'],
+      where: { estadoPedido: { not: 'CANCELADO' } },
       _count: { _all: true },
       orderBy: { clienteId: 'asc' },
     }),
   ]);
+</file>
+
+<file path="src/models/productoModel.ts">
+import { Prisma } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
+
+type Filtros = {
+  nombre?: string;
+  sku?: string;
+  categoriaId?: number;
+  proveedorId?: number;
+  incluirInactivos?: boolean;
+};
+
+const validarReferenciasActivas = async (categoriaId?: number | null, proveedorId?: number | null) => {
+  if (categoriaId !== undefined && categoriaId !== null) {
+    const categoria = await prisma.categoria.findUnique({ where: { id: categoriaId } });
+    if (!categoria) throw new AppError(404, `Categoría ${categoriaId} no encontrada`);
+    if (!categoria.activo) {
+      throw new AppError(400, `La categoría "${categoria.nombre}" está dada de baja`);
+    }
+    return categoria;
+  }
+
+  if (proveedorId !== undefined && proveedorId !== null) {
+    const proveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
+    if (!proveedor) throw new AppError(404, `Proveedor ${proveedorId} no encontrado`);
+    if (!proveedor.activo) {
+      throw new AppError(400, `El proveedor "${proveedor.nombre}" está dado de baja`);
+    }
+  }
+  return null;
+};
+
+export const listar = (filtros: Filtros) =>
+  prisma.producto.findMany({
+    where: {
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombre: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      sku: filtros.sku ? { contains: filtros.sku } : undefined,
+      categoriaId: filtros.categoriaId,
+      proveedorId: filtros.proveedorId,
+    },
+    include: {
+      categoria: { select: { id: true, nombre: true, activo: true } },
+      proveedor: {
+        select: {
+          id: true,
+          nombre: true,
+          rubroPrincipal: true,
+          esPrincipalRubro: true,
+          activo: true,
+        },
+      },
+    },
+    orderBy: { id: 'asc' },
+  });
+
+export const buscarPorId = (id: number) =>
+  prisma.producto.findUnique({
+    where: { id },
+    include: {
+      categoria: true,
+      proveedor: true,
+      _count: { select: { detalles: true } },
+    },
+  });
+
+export const crear = async (datos: Prisma.ProductoUncheckedCreateInput) => {
+  const categoria = await validarReferenciasActivas(datos.categoriaId, null);
+  await validarReferenciasActivas(null, datos.proveedorId);
+
+  return prisma.producto.create({
+    data: {
+      ...datos,
+      sku: datos.sku.trim().toUpperCase(),
+      tipo: datos.tipo ?? categoria?.nombre ?? 'General',
+      vencimiento: new Date(datos.vencimiento),
+    },
+    include: {
+      categoria: { select: { id: true, nombre: true } },
+      proveedor: { select: { id: true, nombre: true } },
+    },
+  });
+};
+
+export const actualizar = async (id: number, datos: Prisma.ProductoUncheckedUpdateInput) => {
+  const existente = await prisma.producto.findUnique({ where: { id } });
+  if (!existente) throw new AppError(404, 'Producto no encontrado');
+
+  let nombreCategoria: string | undefined;
+  if (typeof datos.categoriaId === 'number') {
+    const categoria = await validarReferenciasActivas(datos.categoriaId, null);
+    nombreCategoria = categoria?.nombre;
+  }
+  if (typeof datos.proveedorId === 'number') {
+    await validarReferenciasActivas(null, datos.proveedorId);
+  }
+
+  return prisma.producto.update({
+    where: { id },
+    data: {
+      ...datos,
+      sku: typeof datos.sku === 'string' ? datos.sku.trim().toUpperCase() : undefined,
+      tipo: typeof datos.tipo === 'string' ? datos.tipo : nombreCategoria,
+      vencimiento: datos.vencimiento ? new Date(datos.vencimiento as string | Date) : undefined,
+    },
+    include: {
+      categoria: { select: { id: true, nombre: true } },
+      proveedor: { select: { id: true, nombre: true } },
+    },
+  });
+};
+
+// Reasigna proveedor ante faltantes sin alterar los precios históricos congelados en detalle_pedidos
+export const cambiarProveedor = async (id: number, proveedorId: number, precioNuevo?: number) => {
+  const producto = await prisma.producto.findUnique({
+    where: { id },
+    include: {
+      proveedor: { select: { id: true, nombre: true } },
+      _count: { select: { detalles: true } },
+    },
+  });
+  if (!producto) throw new AppError(404, 'Producto no encontrado');
+
+  const nuevoProveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
+  if (!nuevoProveedor) throw new AppError(404, `Proveedor ${proveedorId} no encontrado`);
+  if (!nuevoProveedor.activo) {
+    throw new AppError(400, `El proveedor "${nuevoProveedor.nombre}" está dado de baja`);
+  }
+
+  const actualizado = await prisma.producto.update({
+    where: { id },
+    data: {
+      proveedorId,
+      precio: precioNuevo !== undefined ? precioNuevo : undefined,
+    },
+    include: {
+      categoria: { select: { id: true, nombre: true } },
+      proveedor: {
+        select: { id: true, nombre: true, rubroPrincipal: true, esPrincipalRubro: true },
+      },
+    },
+  });
+
+  return {
+    producto: actualizado,
+    proveedorAnterior: producto.proveedor?.nombre ?? 'Sin proveedor',
+    detallesHistoricosPreservados: producto._count.detalles,
+  };
+};
+
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.producto.findUnique({
+    where: { id },
+    include: { _count: { select: { detalles: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Producto no encontrado');
+
+  const producto = await prisma.producto.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de producto',
+    },
+  });
+
+  return { producto, pedidosAsociados: existente._count.detalles };
+};
+
+export const reactivar = (id: number) =>
+  prisma.producto.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
+// SQL puro con $executeRaw: actualiza precios solo en productos activos (opcionalmente por categoría)
+export const ajustarPrecios = async (porcentaje: number, categoriaId?: number) => {
+  const factor = 1 + porcentaje / 100;
+  if (factor <= 0) {
+    throw new AppError(400, 'El porcentaje no puede dejar el precio en 0 o negativo');
+  }
+
+  if (categoriaId !== undefined) {
+    return prisma.$executeRaw`
+      UPDATE productos
+      SET precio = ROUND(precio * ${factor}, 2)
+      WHERE activo = 1 AND id_categoria = ${categoriaId}
+    `;
+  }
+
+  return prisma.$executeRaw`
+    UPDATE productos
+    SET precio = ROUND(precio * ${factor}, 2)
+    WHERE activo = 1
+  `;
+};
+
+export const estadisticas = () =>
+  prisma.producto.aggregate({
+    where: { activo: true },
+    _count: { id: true },
+    _avg: { precio: true },
+    _min: { precio: true },
+    _max: { precio: true },
+    _sum: { stock: true },
+  });
 </file>
 
 <file path="src/models/proveedorModel.ts">
@@ -4686,6 +5062,123 @@ export const estadisticas = () =>
   });
 </file>
 
+<file path="src/routes/clienteRoutes.ts">
+import { Router } from 'express';
+import {
+  listar,
+  obtener,
+  crear,
+  actualizar,
+  eliminar,
+  reactivar,
+  estadisticas,
+} from '../controllers/clienteController';
+import { validarId } from '../validations/validador';
+import { validarCrearCliente, validarActualizarCliente } from '../validations/clienteValidation';
+
+const router = Router();
+
+router.get('/', listar);
+router.get('/estadisticas', estadisticas);
+router.get('/:id', validarId, obtener);
+router.post('/', validarCrearCliente, crear);
+router.put('/:id', validarId, validarActualizarCliente, actualizar);
+router.patch('/:id/reactivar', validarId, reactivar);
+router.delete('/:id', validarId, eliminar);
+
+export default router;
+</file>
+
+<file path="src/routes/empleadoRoutes.ts">
+import { Router } from 'express';
+import {
+  listar,
+  obtener,
+  crear,
+  actualizar,
+  eliminar,
+  reactivar,
+  estadisticas,
+} from '../controllers/empleadoController';
+import { validarId } from '../validations/validador';
+import { validarCrearEmpleado, validarActualizarEmpleado } from '../validations/empleadoValidation';
+
+const router = Router();
+
+router.get('/', listar);
+router.get('/estadisticas', estadisticas);
+router.get('/:id', validarId, obtener);
+router.post('/', validarCrearEmpleado, crear);
+router.put('/:id', validarId, validarActualizarEmpleado, actualizar);
+router.patch('/:id/reactivar', validarId, reactivar);
+router.delete('/:id', validarId, eliminar);
+
+export default router;
+</file>
+
+<file path="src/routes/envioRoutes.ts">
+import { Router } from 'express';
+import {
+  listar,
+  obtener,
+  crear,
+  actualizar,
+  eliminar,
+  reactivar,
+  estadisticas,
+} from '../controllers/envioController';
+import { validarId } from '../validations/validador';
+import { validarCrearEnvio, validarActualizarEnvio } from '../validations/envioValidation';
+
+const router = Router();
+
+router.get('/', listar);
+router.get('/estadisticas', estadisticas);
+router.get('/:id', validarId, obtener);
+router.post('/', validarCrearEnvio, crear);
+router.put('/:id', validarId, validarActualizarEnvio, actualizar);
+router.patch('/:id/reactivar', validarId, reactivar);
+router.delete('/:id', validarId, eliminar);
+
+export default router;
+</file>
+
+<file path="src/routes/productoRoutes.ts">
+import { Router } from 'express';
+import {
+  listar,
+  obtener,
+  crear,
+  actualizar,
+  cambiarProveedor,
+  eliminar,
+  reactivar,
+  ajustarPrecios,
+  estadisticas,
+} from '../controllers/productoController';
+import { validarId } from '../validations/validador';
+import {
+  validarCrearProducto,
+  validarActualizarProducto,
+  validarCambioProveedor,
+  validarAjustePrecios,
+} from '../validations/productoValidation';
+
+const router = Router();
+
+router.get('/', listar);
+router.get('/estadisticas', estadisticas);
+router.get('/:id', validarId, obtener);
+router.post('/', validarCrearProducto, crear);
+router.post('/ajustar-precios', validarAjustePrecios, ajustarPrecios);
+router.put('/:id', validarId, validarActualizarProducto, actualizar);
+router.patch('/:id/proveedor', validarId, validarCambioProveedor, cambiarProveedor);
+router.patch('/:id/reactivar', validarId, reactivar);
+router.delete('/:id', validarId, eliminar);
+
+export default router;
+</file>
+
 <file path="src/routes/proveedorRoutes.ts">
 import { Router } from 'express';
 import {
@@ -4713,21 +5206,106 @@ router.delete('/:id', validarId, eliminar);
 export default router;
 </file>
 
-<file path="src/validations/empleadoValidation.ts">
-import { Reglas, validarBody } from './validador';
+<file path="src/validations/clienteValidation.ts">
+import { Reglas, sanitizarTarjetaNueva, validarCon, validarObjeto } from './validador';
 
-// Reglas de Empleados con todos sus campos
+const CONDICIONES_IVA = [
+  'Responsable Inscripto',
+  'Monotributista',
+  'Consumidor Final',
+  'Exento',
+] as const;
+
 const reglas: Reglas = {
-  nombreApellido: { tipo: 'texto', requerido: true, largoMax: 50 },
-  fechaNacimiento: { tipo: 'fecha', requerido: true },
+  nombreApellido: { tipo: 'texto', requerido: true, largoMax: 50, soloLetras: true },
+  nombreUsuario: { tipo: 'texto', largoMax: 40, sinEspacios: true, nullable: true },
+  fechaNacimiento: { tipo: 'fecha', requerido: true, edadMinima: 18 },
   telefono: { tipo: 'telefono', requerido: true, largoMax: 20 },
   dni: { tipo: 'dni', requerido: true },
   correo: { tipo: 'email', requerido: true, largoMax: 50 },
-  obraSocial: { tipo: 'texto', requerido: true, largoMax: 30 },
+  codigoPostal: { tipo: 'codigoPostal', nullable: true },
+  cuitCuil: { tipo: 'cuit', nullable: true },
+  condicionIva: { tipo: 'enum', valoresPermitidos: CONDICIONES_IVA, nullable: true },
+  activo: { tipo: 'booleano' },
+  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
 };
 
-export const validarCrearEmpleado = validarBody(reglas);
-export const validarActualizarEmpleado = validarBody(reglas, true);
+const validarCliente = (parcial: boolean) =>
+  validarCon((body) => {
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return { limpio: {}, errores: ['El body debe ser un objeto JSON'] };
+    }
+
+    const { tarjeta, ...resto } = body as Record<string, unknown>;
+    const hayResto = Object.keys(resto).length > 0;
+
+    const resultado =
+      parcial && !hayResto && tarjeta !== undefined
+        ? { limpio: {} as Record<string, unknown>, errores: [] as string[] }
+        : validarObjeto(resto, reglas, parcial);
+
+    if (tarjeta !== undefined && tarjeta !== null) {
+      const resTarjeta = sanitizarTarjetaNueva(tarjeta);
+      resultado.errores.push(...resTarjeta.errores);
+      if (resTarjeta.limpio) {
+        Object.assign(resultado.limpio, resTarjeta.limpio);
+      }
+    }
+
+    return resultado;
+  });
+
+export const validarCrearCliente = validarCliente(false);
+export const validarActualizarCliente = validarCliente(true);
+</file>
+
+<file path="src/validations/envioValidation.ts">
+import { Reglas, validarBody } from './validador';
+
+const reglas: Reglas = {
+  nombre: { tipo: 'texto', requerido: true, largoMax: 50 },
+  correo: { tipo: 'email', requerido: true, largoMax: 50 },
+  telefono: { tipo: 'telefono', requerido: true, largoMax: 20 },
+  codigoPostal: { tipo: 'codigoPostal', nullable: true },
+  activo: { tipo: 'booleano' },
+  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
+};
+
+export const validarCrearEnvio = validarBody(reglas);
+export const validarActualizarEnvio = validarBody(reglas, true);
+</file>
+
+<file path="src/validations/productoValidation.ts">
+import { Reglas, validarBody } from './validador';
+
+const reglas: Reglas = {
+  sku: { tipo: 'texto', requerido: true, largoMax: 40, sinEspacios: true },
+  tipo: { tipo: 'texto', largoMax: 30 },
+  nombre: { tipo: 'texto', requerido: true, largoMax: 80 },
+  precio: { tipo: 'decimal', requerido: true, min: 0 },
+  stock: { tipo: 'entero', min: 0 },
+  vencimiento: { tipo: 'fecha', requerido: true },
+  categoriaId: { tipo: 'entero', requerido: true, min: 1 },
+  proveedorId: { tipo: 'entero', min: 1, nullable: true },
+  activo: { tipo: 'booleano' },
+  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
+};
+
+const reglasCambioProveedor: Reglas = {
+  proveedorId: { tipo: 'entero', requerido: true, min: 1 },
+  precioNuevo: { tipo: 'decimal', min: 0 },
+};
+
+const reglasAjustePrecios: Reglas = {
+  porcentaje: { tipo: 'decimal', requerido: true },
+  categoriaId: { tipo: 'entero', min: 1 },
+  tipo: { tipo: 'texto', largoMax: 30 },
+};
+
+export const validarCrearProducto = validarBody(reglas);
+export const validarActualizarProducto = validarBody(reglas, true);
+export const validarCambioProveedor = validarBody(reglasCambioProveedor);
+export const validarAjustePrecios = validarBody(reglasAjustePrecios);
 </file>
 
 <file path="src/validations/proveedorValidation.ts">
@@ -5106,6 +5684,28 @@ export default app;
   },
   "include": ["src"]
 }
+</file>
+
+<file path="src/validations/empleadoValidation.ts">
+import { Reglas, validarBody } from './validador';
+
+const ROLES_PERMITIDOS = ['ADMIN', 'VENDEDOR', 'REPARTIDOR', 'DEPOSITO'] as const;
+
+const reglas: Reglas = {
+  nombreApellido: { tipo: 'texto', requerido: true, largoMax: 50, soloLetras: true },
+  fechaNacimiento: { tipo: 'fecha', requerido: true, edadMinima: 18 },
+  telefono: { tipo: 'telefono', requerido: true, largoMax: 20 },
+  dni: { tipo: 'dni', requerido: true },
+  correo: { tipo: 'email', requerido: true, largoMax: 50 },
+  codigoPostal: { tipo: 'codigoPostal', nullable: true },
+  obraSocial: { tipo: 'texto', requerido: true, largoMax: 30 },
+  rol: { tipo: 'enum', valoresPermitidos: ROLES_PERMITIDOS },
+  activo: { tipo: 'booleano' },
+  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
+};
+
+export const validarCrearEmpleado = validarBody(reglas);
+export const validarActualizarEmpleado = validarBody(reglas, true);
 </file>
 
 <file path="src/utils/helpers.ts">

@@ -1,122 +1,69 @@
-# Distribuidora - Backend (TP N° 5)
+# Distribuidora Backend — API REST (Node.js, Express, TypeScript, Prisma y MySQL)
 
-API REST de una distribuidora de alimentos y bebidas. Usa **Node.js, Express, TypeScript y Prisma ORM** con base de datos **MySQL**.
+Backend desarrollado para la gestión operativa y comercial de una distribuidora (**TP4 — Programación Backend**, Tecnicatura Superior en Desarrollo de Software Full Stack — IPAP Río Negro).
 
-## Cómo ponerlo a andar
+## Stack Tecnológico
 
-La base de datos se crea **desde el ORM (Prisma)**, a partir de `prisma/schema.prisma`. No hace falta importar ningún archivo `.sql`.
+* **Runtime y lenguaje:** Node.js + TypeScript (`npm run build`, `npm run dev`, `npm start`)
+* **Framework HTTP:** Express.js
+* **ORM y base de datos:** Prisma ORM sobre MySQL (gestionado localmente con XAMPP)
+* **Pruebas de endpoints:** Postman
 
-1. Abrir XAMPP y encender **MySQL** (no hace falta crear la base a mano: Prisma la crea).
-2. Copiar `.env.example` como `.env`. Si MySQL tiene clave, cambiarla en `DATABASE_URL`:
+## Arquitectura y Modelo de Datos
 
-```
-DATABASE_URL="mysql://USUARIO:CLAVE@localhost:3306/distribuidora_db?connection_limit=10&pool_timeout=20"
-```
+La base de datos está modelada en `prisma/schema.prisma` con 8 entidades principales y relaciones con integridad referencial (`onDelete: Restrict` en vínculos históricos):
 
-3. Instalar las dependencias (también genera el cliente de Prisma):
+1. **`Categoria` (`categorias`):** clasificación de productos con alta, edición, baja lógica y reactivación.
+2. **`Proveedor` (`proveedores`):** datos del proveedor, rubros asociados, baja lógica con motivo/fecha y reactivación.
+3. **`Producto` (`productos`):** código `sku` único y normalizado en mayúsculas, `precio`, `stock`, `fechaVencimiento`, vinculación a `Categoria` y `Proveedor`, reasignación de proveedor conservando precios históricos de pedidos, ajuste masivo de precios con `$executeRaw` y baja lógica.
+4. **`Cliente` (`clientes`):** validación de mayoría de edad ($\ge 18$ años por calendario en UTC), unicidad de `dni` (con aviso de recuperación si el registro está inactivo), código postal, baja lógica y reactivación.
+5. **`Empleado` (`empleados`):** validación de mayoría de edad ($\ge 18$ años por calendario en UTC), `dni` único, `rol` (`ADMIN`, `VENDEDOR`, `REPARTIDOR`, `DEPOSITO`), baja lógica y reactivación.
+6. **`CompaniaEnvio` (`companias_envio`):** empresas de transporte/logística, código postal, baja lógica y reactivación.
+7. **`Pedido` (`pedidos`):** cabecera de operación con estado (`CONFIRMADO`, `PREPARACION`, `ENVIADO`, `ENTREGADO`, `CANCELADO`), logística de entrega/receptor/guía, snapshot de facturación (`tipoComprobante`, `numeroComprobante`, `cuitCuilFactura`, `condicionIvaFactura`, `domicilioFiscalSnap`, `totalFacturaSnap`, `estadoFactura`) y datos de pago (`medioPago`, `estadoPago`, `tarjetaUltimos4`, `referenciaPago`).
+8. **`DetallePedido` (`detalle_pedidos`):** renglones por pedido con restricción única compuesta `@@unique([pedidoId, productoId])`, `cantidad` y `precioUnitario` congelado al momento de la venta.
 
-```bash
-npm install
-```
+## Reglas de Negocio Clave
 
-4. Crear la base y las tablas desde el esquema de Prisma:
+* **Mayoría de edad ($\ge 18$ años):** se valida al registrar (`POST`) o modificar fecha de nacimiento (`PUT`) en clientes y empleados mediante cálculo exacto por calendario en UTC; no se recalcula en cada compra.
+* **Sanitización de tarjetas:** los datos de tarjeta (`numero`, `cvv`, `titular`, `vencimiento`, `tipo`) se validan en memoria al ingresar; se descartan `numero` completo y `cvv` antes de persistir, conservando únicamente `tarjetaUltimos4` y una referencia tokenizada (`tarjetaTokenRef`).
+* **Baja lógica y reactivación:** entidades como clientes, empleados, compañías, categorías, proveedores y productos utilizan `activo`, `fechaBaja` y `motivoBaja` para preservar la integridad histórica.
+* **Transacciones atómicas en pedidos (`POST /api/pedidos`):** dentro de `prisma.$transaction`, verifica que cliente, empleado, compañía (si aplica) y productos estén activos, valida stock disponible, descuenta stock, congela `precioUnitario` y arma el snapshot fiscal y de pago. Si falta stock o falla cualquier paso, hace `rollback` completo.
+* **Cancelación con restitución (`PATCH /api/pedidos/:id/cancelar`):** marca el pedido como `CANCELADO`, anula el comprobante (`estadoFactura: "ANULADA"`), actualiza estado de envío/pago según corresponda y devuelve las unidades al `stock` de cada producto sin borrar el historial.
+* **Control y proyección por rol (`src/middlewares/authRol.ts`):** soporta cabecera `x-rol-empleado` (`ADMIN`, `VENDEDOR`, `REPARTIDOR`, `DEPOSITO`) o `x-empleado-id` (por defecto `ADMIN` si no se envía). Restringe operaciones sensibles y proyecta solo los campos correspondientes a cada rol al consultar pedidos.
+* **Informes SQL (`GET /api/informes/ventas`):** utiliza `prisma.$queryRaw` con `JOIN` a `categorias` y excluye pedidos en estado `CANCELADO`.
 
-```bash
-npx prisma db push
-```
+## Puesta en Marcha Local
 
-Este comando lee `prisma/schema.prisma`, crea la base `distribuidora_db` si no existe y arma todas las tablas, relaciones e índices.
+1. Iniciar **MySQL** desde XAMPP.
+2. Configurar `.env` con `DATABASE_URL` apuntando a la base MySQL local.
+3. Instalar dependencias y preparar base de datos:
+   ```bash
+   npm install
+   npx prisma db push
+   npx prisma db seed
 
-5. Cargar los datos de prueba (proveedores, productos, clientes, empleados, compañías y pedidos):
+   compilar y ejecutar el servidor 
+   npm run build
+   npm run dev
+   npm start
 
-```bash
-npx prisma db seed
-```
+   
+   Endpoints Principales
 
-Ejecuta `prisma/seed.ts`. Se puede correr las veces que haga falta: borra los datos y los vuelve a cargar.
+Salud: GET /api/health
 
-> Atajo: `npm run db:setup` hace los pasos 4 y 5 juntos.
+Categorías: GET /api/categorias, POST /api/categorias, PUT /api/categorias/:id, DELETE /api/categorias/:id, PATCH /api/categorias/:id/reactivar
 
-6. Arrancar el servidor:
+Proveedores: GET /api/proveedores, POST /api/proveedores, PUT /api/proveedores/:id, DELETE /api/proveedores/:id, PATCH /api/proveedores/:id/reactivar
 
-```bash
-npm run dev        # http://localhost:3000
-```
+Productos: GET /api/productos, GET /api/productos/:id, POST /api/productos, PUT /api/productos/:id, PATCH /api/productos/ajustar-precios, DELETE /api/productos/:id, PATCH /api/productos/:id/reactivar
 
-7. Probar: importar `postman_collection.json` en Postman y ejecutar la colección completa (Runner). Antes de cada corrida conviene volver a cargar los datos con `npx prisma db seed`.
+Clientes: GET /api/clientes, POST /api/clientes, PUT /api/clientes/:id, DELETE /api/clientes/:id, PATCH /api/clientes/:id/reactivar
 
-Para ver las tablas y los datos en el navegador: `npx prisma studio`.
+Empleados: GET /api/empleados, POST /api/empleados, PUT /api/empleados/:id, DELETE /api/empleados/:id, PATCH /api/empleados/:id/reactivar
 
-## Capa de validación
+Compañías de envío: GET /api/envios, POST /api/envios, PUT /api/envios/:id, DELETE /api/envios/:id, PATCH /api/envios/:id/reactivar
 
-Todas las rutas que reciben datos pasan primero por un middleware de validación (`src/validations`) antes de llegar al controlador:
+Pedidos: GET /api/pedidos, GET /api/pedidos/estadisticas, GET /api/pedidos/:id, POST /api/pedidos, PUT /api/pedidos/:id, PATCH /api/pedidos/:id/cancelar, DELETE /api/pedidos/:id
 
-- `validador.ts`: reglas genéricas (texto, entero, decimal, fecha AAAA-MM-DD, correo, DNI de 7 u 8 números, teléfono) y los middlewares `validarBody`, `validarId` y `validarCon`.
-- `<recurso>Validation.ts`: las reglas de cada recurso, con los mismos largos que el esquema de Prisma.
-
-Si algo no cumple, la API responde **400** con la lista completa de errores, por ejemplo:
-
-```json
-{
-  "status": "error",
-  "mensaje": "Datos inválidos",
-  "errores": ["dni debe tener 7 u 8 números, sin puntos", "correo no es un correo válido"]
-}
-```
-
-También rechaza campos que no existen en el recurso y, en los pedidos, **un mismo producto repetido en el detalle** (se carga una sola vez con la cantidad total). Además, la base tiene un índice único `(id_pedido, id_producto)` como segunda barrera.
-
-## Respuestas
-
-Al crear, actualizar o eliminar, la API devuelve un mensaje para mostrar en el frontend, junto con el registro:
-
-```json
-{ "status": "ok", "mensaje": "Cliente creado con éxito", "data": { "id": 4, "nombreApellido": "Ana Pérez", "...": "..." } }
-```
-
-Los errores siempre tienen la forma `{ "status": "error", "mensaje": "..." }`.
-
-## Estructura
-
-```
-prisma/schema.prisma   -> modelo de la base (tablas y relaciones); de acá se crea la base
-prisma/seed.ts         -> datos de prueba (npx prisma db seed)
-esquema_relacional.jpg -> diagrama de tablas
-postman_collection.json-> casos de prueba de todos los endpoints
-src/
-  server.ts            -> enciende el servidor
-  app.ts               -> configura Express y registra las rutas
-  config/prisma.ts     -> conexión a la base (Connection Pool)
-  routes/              -> URL + método HTTP  -> función del controlador
-  controllers/         -> validan datos y arman la respuesta
-  models/              -> única capa que consulta la base (Prisma)
-  validations/         -> capa de validación (middlewares antes del controlador)
-  middlewares/errorHandler.ts -> manejo global de errores
-  utils/helpers.ts     -> validaciones chicas
-```
-
-## Endpoints
-
-Recursos: `/api/proveedores`, `/api/productos`, `/api/clientes`, `/api/empleados`, `/api/envios`, `/api/pedidos`. Todos tienen:
-
-| Método | Ruta | Qué hace |
-|---|---|---|
-| GET | `/api/<recurso>` | Lista (con filtros opcionales por URL) |
-| GET | `/api/<recurso>/:id` | Un registro con sus relaciones |
-| POST | `/api/<recurso>` | Crea |
-| PUT | `/api/<recurso>/:id` | Actualiza |
-| DELETE | `/api/<recurso>/:id` | Elimina |
-| GET | `/api/<recurso>/estadisticas` | Agregaciones (conteos, promedios, grupos) |
-
-Extras con **SQL puro**: `GET /api/informes/ventas?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` (`$queryRaw`) y `PATCH /api/productos/ajustar-precios` (`$executeRaw`).
-
-## Subir a GitHub
-
-```bash
-git init
-git add .
-git commit -m "TP5: Express + TypeScript + Prisma"
-git branch -M main
-git remote add origin <URL-DEL-REPOSITORIO>
-git push -u origin main
-```
+Informes: GET /api/informes/ventas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD

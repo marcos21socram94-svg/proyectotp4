@@ -1,11 +1,5 @@
 import { prisma } from '../config/prisma';
 
-// MODELO del informe: consultas en SQL PURO con $queryRaw (consigna 3.4).
-// $queryRaw se usa para SELECT y devuelve un ARRAY de filas (objetos).
-// Se escribe con "tagged template": las variables ${...} NO se pegan al texto, viajan como parámetros.
-// MySQL devuelve los resultados de SUM/CAST como BigInt, que no se puede sumar con números comunes
-// ni convertir a JSON. Por eso, al final, pasamos esos valores a Number.
-
 type FilaVenta = {
   pedido: number;
   fecha: Date;
@@ -15,9 +9,14 @@ type FilaVenta = {
   total: number;
 };
 
-type FilaProducto = { producto: string; tipo: string; unidades: number; recaudado: number };
+type FilaProducto = {
+  producto: string;
+  categoria: string;
+  tipo: string;
+  unidades: number;
+  recaudado: number;
+};
 
-// Ventas por pedido (JOIN de 4 tablas + SUM + GROUP BY), filtradas por rango de fechas
 export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVenta[]> => {
   const filas = await prisma.$queryRaw<FilaVenta[]>`
     SELECT p.id AS pedido,
@@ -30,7 +29,9 @@ export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVen
     JOIN clientes c ON c.id = p.id_cliente
     JOIN empleados e ON e.id = p.id_empleado
     JOIN detalle_pedidos d ON d.id_pedido = p.id
-    WHERE p.fecha >= ${desde} AND p.fecha <= ${hasta}
+    WHERE p.fecha >= ${desde}
+      AND p.fecha <= ${hasta}
+      AND p.estado_pedido <> 'CANCELADO'
     GROUP BY p.id, p.fecha, c.nombre_apellido, e.nombre_apellido
     ORDER BY p.fecha DESC`;
 
@@ -42,16 +43,19 @@ export const ventasPorPedido = async (desde: Date, hasta: Date): Promise<FilaVen
   }));
 };
 
-// Los 5 productos más vendidos (JOIN + SUM + GROUP BY + ORDER BY + LIMIT)
 export const productosMasVendidos = async (): Promise<FilaProducto[]> => {
   const filas = await prisma.$queryRaw<FilaProducto[]>`
     SELECT pr.nombre AS producto,
+           COALESCE(cat.nombre, pr.tipo) AS categoria,
            pr.tipo AS tipo,
            CAST(SUM(d.cantidad) AS SIGNED) AS unidades,
            CAST(SUM(d.cantidad * d.precio_unitario) AS DOUBLE) AS recaudado
     FROM detalle_pedidos d
+    JOIN pedidos p ON p.id = d.id_pedido
     JOIN productos pr ON pr.id = d.id_producto
-    GROUP BY pr.id, pr.nombre, pr.tipo
+    LEFT JOIN categorias cat ON cat.id = pr.id_categoria
+    WHERE p.estado_pedido <> 'CANCELADO'
+    GROUP BY pr.id, pr.nombre, cat.nombre, pr.tipo
     ORDER BY unidades DESC
     LIMIT 5`;
 
