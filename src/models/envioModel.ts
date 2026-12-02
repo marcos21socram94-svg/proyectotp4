@@ -1,40 +1,64 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
 
-// MODELO de Compañías de envío: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
+type Filtros = {
+  nombre?: string;
+  codigoPostal?: string;
+  incluirInactivos?: boolean;
+};
 
-type Filtros = { nombre?: string };
-
-// READ + filtros + JOIN (include)
 export const listar = (filtros: Filtros) =>
   prisma.companiaEnvio.findMany({
     where: {
-      nombre: { contains: filtros.nombre }
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombre: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      codigoPostal: filtros.codigoPostal,
     },
     include: { _count: { select: { pedidos: true } } },
     orderBy: { id: 'asc' },
   });
 
-// READ de un registro, con JOIN a las tablas relacionadas
 export const buscarPorId = (id: number) =>
-  prisma.companiaEnvio.findUnique({ where: { id }, include: { pedidos: true } });
+  prisma.companiaEnvio.findUnique({
+    where: { id },
+    include: { pedidos: { orderBy: { fecha: 'desc' } } },
+  });
 
-// CREATE
 export const crear = (datos: Prisma.CompaniaEnvioUncheckedCreateInput) =>
   prisma.companiaEnvio.create({ data: datos });
 
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
 export const actualizar = (id: number, datos: Prisma.CompaniaEnvioUncheckedUpdateInput) =>
   prisma.companiaEnvio.update({ where: { id }, data: datos });
 
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.companiaEnvio.delete({ where: { id } });
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.companiaEnvio.findUnique({
+    where: { id },
+    include: { _count: { select: { pedidos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Compañía de envío no encontrada');
 
-// Agregación: cantidad de pedidos que transportó cada compañía (_count)
+  const compania = await prisma.companiaEnvio.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de compañía de envío',
+    },
+  });
+
+  return { compania, pedidosAsociados: existente._count.pedidos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.companiaEnvio.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
 export const estadisticas = () =>
   prisma.companiaEnvio.findMany({
+    where: { activo: true },
     select: { id: true, nombre: true, _count: { select: { pedidos: true } } },
     orderBy: { id: 'asc' },
   });

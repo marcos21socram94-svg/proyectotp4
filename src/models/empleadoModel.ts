@@ -1,41 +1,98 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
 
-// MODELO de Empleados: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
+type Filtros = {
+  nombre?: string;
+  dni?: string;
+  rol?: string;
+  incluirInactivos?: boolean;
+};
 
-type Filtros = { nombre?: string; dni?: string };
-
-// READ + filtros + JOIN (include)
 export const listar = (filtros: Filtros) =>
   prisma.empleado.findMany({
     where: {
-      nombreApellido: { contains: filtros.nombre },
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombreApellido: filtros.nombre ? { contains: filtros.nombre } : undefined,
       dni: filtros.dni,
+      rol: filtros.rol,
     },
     include: { _count: { select: { pedidos: true } } },
     orderBy: { id: 'asc' },
   });
 
-// READ de un registro, con JOIN a las tablas relacionadas
 export const buscarPorId = (id: number) =>
-  prisma.empleado.findUnique({ where: { id }, include: { pedidos: true } });
+  prisma.empleado.findUnique({
+    where: { id },
+    include: { pedidos: { orderBy: { fecha: 'desc' } } },
+  });
 
-// CREATE
-export const crear = (datos: Prisma.EmpleadoUncheckedCreateInput) =>
-  prisma.empleado.create({ data: datos });
+export const crear = async (datos: Prisma.EmpleadoUncheckedCreateInput) => {
+  const existente = await prisma.empleado.findUnique({ where: { dni: datos.dni } });
+  if (existente) {
+    if (!existente.activo) {
+      throw new AppError(
+        400,
+        `Ya existe un empleado dado de baja con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido}). Podés reactivarlo mediante PATCH /api/empleados/${existente.id}/reactivar`
+      );
+    }
+    throw new AppError(
+      400,
+      `Ya existe un empleado registrado con el DNI ${datos.dni} (ID ${existente.id} - ${existente.nombreApellido})`
+    );
+  }
 
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
-export const actualizar = (id: number, datos: Prisma.EmpleadoUncheckedUpdateInput) =>
-  prisma.empleado.update({ where: { id }, data: datos });
+  return prisma.empleado.create({
+    data: {
+      ...datos,
+      fechaNacimiento: new Date(datos.fechaNacimiento),
+    },
+  });
+};
 
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.empleado.delete({ where: { id } });
+export const actualizar = async (id: number, datos: Prisma.EmpleadoUncheckedUpdateInput) => {
+  const existente = await prisma.empleado.findUnique({ where: { id } });
+  if (!existente) throw new AppError(404, 'Empleado no encontrado');
 
-// Agregación: cantidad de pedidos (ventas) que hizo cada empleado (_count)
+  return prisma.empleado.update({
+    where: { id },
+    data: {
+      ...datos,
+      fechaNacimiento: datos.fechaNacimiento
+        ? new Date(datos.fechaNacimiento as string | Date)
+        : undefined,
+    },
+  });
+};
+
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.empleado.findUnique({
+    where: { id },
+    include: { _count: { select: { pedidos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Empleado no encontrado');
+
+  const empleado = await prisma.empleado.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de empleado',
+    },
+  });
+
+  return { empleado, pedidosAsociados: existente._count.pedidos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.empleado.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
 export const estadisticas = () =>
   prisma.empleado.findMany({
-    select: { id: true, nombreApellido: true, _count: { select: { pedidos: true } } },
+    where: { activo: true },
+    select: { id: true, nombreApellido: true, rol: true, _count: { select: { pedidos: true } } },
     orderBy: { id: 'asc' },
   });
