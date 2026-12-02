@@ -1,40 +1,63 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { AppError } from '../utils/helpers';
 
-// MODELO de Proveedores: es la ÚNICA capa que habla con la base de datos (a través de Prisma).
-// No sabe nada de HTTP: recibe datos, consulta y devuelve resultados.
+type Filtros = { nombre?: string; rubro?: string; incluirInactivos?: boolean };
 
-type Filtros = { nombre?: string };
-
-// READ + filtros + JOIN (include)
 export const listar = (filtros: Filtros) =>
   prisma.proveedor.findMany({
     where: {
-      nombre: { contains: filtros.nombre }
+      activo: filtros.incluirInactivos ? undefined : true,
+      nombre: filtros.nombre ? { contains: filtros.nombre } : undefined,
+      rubroPrincipal: filtros.rubro ? { contains: filtros.rubro } : undefined,
     },
     include: { _count: { select: { productos: true } } },
-    orderBy: { id: 'asc' },
+    orderBy: [{ esPrincipalRubro: 'desc' }, { id: 'asc' }],
   });
 
-// READ de un registro, con JOIN a las tablas relacionadas
 export const buscarPorId = (id: number) =>
   prisma.proveedor.findUnique({ where: { id }, include: { productos: true } });
 
-// CREATE
 export const crear = (datos: Prisma.ProveedorUncheckedCreateInput) =>
   prisma.proveedor.create({ data: datos });
 
-// UPDATE (si el id no existe, Prisma lanza el error P2025 y el errorHandler responde 404)
 export const actualizar = (id: number, datos: Prisma.ProveedorUncheckedUpdateInput) =>
   prisma.proveedor.update({ where: { id }, data: datos });
 
-// DELETE (si el id no existe, error P2025 -> 404; si tiene datos relacionados, P2003 -> 400)
-export const eliminar = (id: number) =>
-  prisma.proveedor.delete({ where: { id } });
+export const darDeBaja = async (id: number, motivoBaja?: string) => {
+  const existente = await prisma.proveedor.findUnique({
+    where: { id },
+    include: { _count: { select: { productos: true } } },
+  });
+  if (!existente) throw new AppError(404, 'Proveedor no encontrado');
 
-// Agregación: cantidad de productos que ofrece cada proveedor (_count)
+  const proveedor = await prisma.proveedor.update({
+    where: { id },
+    data: {
+      activo: false,
+      fechaBaja: new Date(),
+      motivoBaja: motivoBaja ?? 'Baja lógica de proveedor',
+    },
+  });
+
+  return { proveedor, productosAsociados: existente._count.productos };
+};
+
+export const reactivar = (id: number) =>
+  prisma.proveedor.update({
+    where: { id },
+    data: { activo: true, fechaBaja: null, motivoBaja: null },
+  });
+
 export const estadisticas = () =>
   prisma.proveedor.findMany({
-    select: { id: true, nombre: true, _count: { select: { productos: true } } },
-    orderBy: { id: 'asc' },
+    where: { activo: true },
+    select: {
+      id: true,
+      nombre: true,
+      rubroPrincipal: true,
+      esPrincipalRubro: true,
+      _count: { select: { productos: true } },
+    },
+    orderBy: [{ esPrincipalRubro: 'desc' }, { id: 'asc' }],
   });
