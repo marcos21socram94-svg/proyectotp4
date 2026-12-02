@@ -50,3 +50,8 @@ export const booleanoOpcional = (valor: unknown): boolean | undefined => {
   if (valor === false || valor === 'false' || valor === '0') return false;
   throw new AppError(400, 'Un parámetro booleano de la URL no es válido (usar true o false)');
 };
+export const numeroOpcional = (valor: unknown): number | undefined => {
+  if (valor === undefined || valor === null || valor === '') return undefined;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : undefined;
+};

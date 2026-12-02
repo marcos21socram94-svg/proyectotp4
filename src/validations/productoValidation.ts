@@ -1,25 +1,30 @@
-import { Reglas, validarBody, validarObjeto, validarCon } from './validador';
+import { Reglas, validarBody } from './validador';
 
-// Reglas de Productos (largos iguales a los de prisma/schema.prisma)
 const reglas: Reglas = {
-  tipo: { tipo: 'texto', requerido: true, largoMax: 30 },
-  nombre: { tipo: 'texto', requerido: true, largoMax: 30 },
+  sku: { tipo: 'texto', requerido: true, largoMax: 40, sinEspacios: true },
+  tipo: { tipo: 'texto', largoMax: 30 },
+  nombre: { tipo: 'texto', requerido: true, largoMax: 80 },
   precio: { tipo: 'decimal', requerido: true, min: 0 },
+  stock: { tipo: 'entero', min: 0 },
   vencimiento: { tipo: 'fecha', requerido: true },
+  categoriaId: { tipo: 'entero', requerido: true, min: 1 },
   proveedorId: { tipo: 'entero', min: 1, nullable: true },
+  activo: { tipo: 'booleano' },
+  motivoBaja: { tipo: 'texto', largoMax: 120, nullable: true },
+};
+
+const reglasCambioProveedor: Reglas = {
+  proveedorId: { tipo: 'entero', requerido: true, min: 1 },
+  precioNuevo: { tipo: 'decimal', min: 0 },
+};
+
+const reglasAjustePrecios: Reglas = {
+  porcentaje: { tipo: 'decimal', requerido: true },
+  categoriaId: { tipo: 'entero', min: 1 },
+  tipo: { tipo: 'texto', largoMax: 30 },
 };
 
 export const validarCrearProducto = validarBody(reglas);
 export const validarActualizarProducto = validarBody(reglas, true);
-
-// PATCH /api/productos/ajustar-precios
-export const validarAjustePrecios = validarCon((body) => {
-  const r = validarObjeto(body, {
-    porcentaje: { tipo: 'decimal', requerido: true },
-    tipo: { tipo: 'texto', largoMax: 30 },
-  });
-  if (r.limpio.porcentaje !== undefined && (r.limpio.porcentaje as number) <= -100) {
-    r.errores.push('porcentaje debe ser mayor a -100');
-  }
-  return r;
-});
+export const validarCambioProveedor = validarBody(reglasCambioProveedor);
+export const validarAjustePrecios = validarBody(reglasAjustePrecios);
