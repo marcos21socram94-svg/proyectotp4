@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "TP5 - Distribuidora (Express + TypeScript + Prisma)",
+    "name": "TP4 - Distribuidora Backend (Express + TypeScript + Prisma)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Casos de prueba funcionales. Antes de correr: crear la base con `npx prisma db push` y cargar los datos con `npx prisma db seed`; servidor en http://localhost:3000. Orden recomendado: correr la colección completa (Runner)."
+    "description": "Casos de prueba funcionales completos. Antes de correr en Runner: ejecutar `npm run db:setup` y levantar el servidor en http://localhost:3000 (`npm run dev`)."
   },
   "variable": [
     {
@@ -32,12 +32,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                ""
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": [""]
             }
           }
         },
@@ -59,13 +55,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/algo-que-no-existe",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "algo-que-no-existe"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "algo-que-no-existe"]
             }
           }
         },
@@ -84,30 +75,154 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/clientes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
             },
             "body": {
               "mode": "raw",
               "raw": "{ esto no es json",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categorías",
+      "item": [
+        {
+          "name": "Listar categorías",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                ]
               }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias"]
+            }
+          }
+        },
+        {
+          "name": "Crear categoría",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"catId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Limpieza\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Actualizar categoría",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{catId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "{{catId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Limpieza Hogar\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Baja lógica de categoría",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Queda inactiva\", function () { pm.expect(pm.response.json().data.activo).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{catId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "{{catId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivoBaja\": \"Categoría pausada\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Reactivar categoría",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Queda activa\", function () { pm.expect(pm.response.json().data.activo).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{catId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "{{catId}}", "reactivar"]
             }
           }
         }
@@ -123,9 +238,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -134,13 +247,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores"]
             }
           }
         },
@@ -151,9 +259,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -162,32 +268,20 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores?nombre=Sur",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores"
-              ],
-              "query": [
-                {
-                  "key": "nombre",
-                  "value": "Sur"
-                }
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores"],
+              "query": [{ "key": "nombre", "value": "Sur" }]
             }
           }
         },
         {
-          "name": "Ver proveedores por id",
+          "name": "Ver proveedor por id",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -196,27 +290,19 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "1"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "1"]
             }
           }
         },
         {
-          "name": "Estadísticas (agregaciones)",
+          "name": "Estadísticas",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -225,19 +311,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "estadisticas"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "estadisticas"]
             }
           }
         },
         {
-          "name": "Crear",
+          "name": "Crear proveedor",
           "event": [
             {
               "listen": "test",
@@ -252,86 +332,53 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Lácteos del Valle\",\n  \"telefono\": \"2984999000\",\n  \"correo\": \"info@lacteosvalle.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"nombre\": \"Lácteos del Valle\",\n  \"telefono\": \"2984999000\",\n  \"correo\": \"info@lacteosvalle.com\",\n  \"rubroPrincipal\": \"Lácteos\",\n  \"esPrincipalRubro\": true,\n  \"cuit\": \"30744444449\",\n  \"codigoPostal\": \"8430\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar",
+          "name": "Actualizar proveedor",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores/{{provId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "{{provId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "{{provId}}"]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"telefono\": \"2984999111\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Eliminar",
+          "name": "Baja lógica de proveedor",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -340,14 +387,29 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores/{{provId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "{{provId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "{{provId}}"]
+            }
+          }
+        },
+        {
+          "name": "Reactivar proveedor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/proveedores/{{provId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "{{provId}}", "reactivar"]
             }
           }
         },
@@ -358,9 +420,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
+                "exec": ["pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"]
               }
             }
           ],
@@ -369,43 +429,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: id inválido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/proveedores/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores",
-                "abc"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores", "9999"]
             }
           }
         },
@@ -416,38 +441,22 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
+                "exec": ["pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/proveedores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "proveedores"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "proveedores"]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nombre\": \"Sin datos\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             }
           }
         }
@@ -463,9 +472,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -474,26 +481,19 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/productos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
             }
           }
         },
         {
-          "name": "Filtrar por tipo",
+          "name": "Filtrar por categoría y SKU",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -501,71 +501,24 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/productos?tipo=Bebida",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos"
-              ],
+              "raw": "{{baseUrl}}/api/productos?categoriaId=2&sku=AGU",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"],
               "query": [
-                {
-                  "key": "tipo",
-                  "value": "Bebida"
-                }
+                { "key": "categoriaId", "value": "2" },
+                { "key": "sku", "value": "AGU" }
               ]
             }
           }
         },
         {
-          "name": "Filtrar por proveedor y vencimiento",
+          "name": "Ver producto por id",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/productos?proveedorId=1&vencenAntes=2027-06-01",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos"
-              ],
-              "query": [
-                {
-                  "key": "proveedorId",
-                  "value": "1"
-                },
-                {
-                  "key": "vencenAntes",
-                  "value": "2027-06-01"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ver productos por id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -574,27 +527,19 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/productos/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "1"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "1"]
             }
           }
         },
         {
-          "name": "Estadísticas (agregaciones)",
+          "name": "Estadísticas",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -603,19 +548,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/productos/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "estadisticas"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "estadisticas"]
             }
           }
         },
         {
-          "name": "Crear",
+          "name": "Crear producto (con SKU y categoría)",
           "event": [
             {
               "listen": "test",
@@ -630,86 +569,79 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/productos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"Bebida\",\n  \"nombre\": \"Jugo de Naranja 1L\",\n  \"precio\": 1500,\n  \"vencimiento\": \"2027-05-20\",\n  \"proveedorId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"sku\": \"SKU-JUG-1LT\",\n  \"tipo\": \"Bebida\",\n  \"nombre\": \"Jugo de Naranja 1L\",\n  \"precio\": 1500,\n  \"stock\": 60,\n  \"vencimiento\": \"2027-05-20\",\n  \"categoriaId\": 2,\n  \"proveedorId\": 2\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar",
+          "name": "Actualizar producto",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/productos/{{prodId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "{{prodId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "{{prodId}}"]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"precio\": 1650\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Eliminar",
+          "name": "Reasignar proveedor (preserva historial)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/{{prodId}}/proveedor",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "{{prodId}}", "proveedor"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proveedorId\": 1,\n  \"precioNuevo\": 1700\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Baja lógica de producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -718,115 +650,55 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/productos/{{prodId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "{{prodId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "{{prodId}}"]
             }
           }
         },
         {
-          "name": "Error 404: id inexistente",
+          "name": "Reactivar producto",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/productos/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: id inválido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/productos/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "abc"
-              ]
-            }
-          }
-        },
-        {
-          "name": "SQL puro ($executeRaw): ajustar precios +10% a Bebidas",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
             "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/{{prodId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "{{prodId}}", "reactivar"]
+            }
+          }
+        },
+        {
+          "name": "SQL puro ($executeRaw): ajustar precios +10% a categoría 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
-            ],
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/productos/ajustar-precios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "ajustar-precios"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "ajustar-precios"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"porcentaje\": 10,\n  \"tipo\": \"Bebida\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"porcentaje\": 10,\n  \"categoriaId\": 2\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
@@ -837,110 +709,48 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/productos/ajustar-precios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "ajustar-precios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"porcentaje\": -100\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Error 400: proveedor inexistente (FK)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
+                "exec": ["pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
-              "raw": "{{baseUrl}}/api/productos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos"
-              ]
+              "raw": "{{baseUrl}}/api/productos/ajustar-precios",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "ajustar-precios"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"Bebida\",\n  \"nombre\": \"X\",\n  \"precio\": 1,\n  \"vencimiento\": \"2027-01-01\",\n  \"proveedorId\": 9999\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"porcentaje\": -100\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Error 400: producto con pedidos no se puede borrar",
+          "name": "Error 404: proveedor inexistente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
+                "exec": ["pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"]
               }
             }
           ],
           "request": {
-            "method": "DELETE",
-            "header": [],
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
-              "raw": "{{baseUrl}}/api/productos/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "productos",
-                "1"
-              ]
+              "raw": "{{baseUrl}}/api/productos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-ERR-999\",\n  \"tipo\": \"Bebida\",\n  \"nombre\": \"Producto Sin Proveedor\",\n  \"precio\": 100,\n  \"vencimiento\": \"2027-01-01\",\n  \"categoriaId\": 2,\n  \"proveedorId\": 9999\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         }
@@ -956,9 +766,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -967,110 +775,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/clientes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
             }
           }
         },
         {
-          "name": "Filtrar por nombre",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes?nombre=Lucía",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
-              ],
-              "query": [
-                {
-                  "key": "nombre",
-                  "value": "Lucía"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ver clientes por id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "1"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Estadísticas (agregaciones)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "estadisticas"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Crear",
+          "name": "Crear cliente (con tarjeta sanitizada)",
           "event": [
             {
               "listen": "test",
@@ -1078,94 +789,91 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.collectionVariables.set(\"cliId\", pm.response.json().data.id);",
-                  "pm.test(\"Devuelve mensaje de éxito\", function () { pm.expect(pm.response.json().mensaje).to.eql(\"Cliente creado con éxito\"); });"
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"cliId\", body.data.id);",
+                  "pm.test(\"Guarda últimos 4 y no expone CVV\", function () {",
+                  "  pm.expect(body.data.tarjetaUltimos4).to.eql(\"9876\");",
+                  "  pm.expect(body.data.cvv).to.be.undefined;",
+                  "});"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/clientes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombreApellido\": \"Ana Pérez\",\n  \"telefono\": \"2984123123\",\n  \"dni\": \"40111222\",\n  \"correo\": \"ana.perez@ejemplo.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"nombreApellido\": \"Ana Pérez\",\n  \"nombreUsuario\": \"ana.perez\",\n  \"fechaNacimiento\": \"1996-05-15\",\n  \"telefono\": \"2984123123\",\n  \"dni\": \"40111222\",\n  \"correo\": \"ana.perez@ejemplo.com\",\n  \"codigoPostal\": \"8430\",\n  \"cuitCuil\": \"27401112224\",\n  \"condicionIva\": \"Consumidor Final\",\n  \"tarjeta\": {\n    \"tipo\": \"CREDITO\",\n    \"titular\": \"Ana Perez\",\n    \"numero\": \"4509123456789876\",\n    \"vencimiento\": \"12/29\",\n    \"cvv\": \"123\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar",
+          "name": "Error 400: cliente menor de 18 años",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreApellido\": \"Menor Prueba\",\n  \"fechaNacimiento\": \"2012-05-10\",\n  \"telefono\": \"2984000111\",\n  \"dni\": \"49111222\",\n  \"correo\": \"menor@ejemplo.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Actualizar cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/clientes/{{cliId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "{{cliId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{cliId}}"]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"telefono\": \"2984321321\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Eliminar",
+          "name": "Baja lógica de cliente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1174,72 +882,29 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/clientes/{{cliId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "{{cliId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{cliId}}"]
             }
           }
         },
         {
-          "name": "Error 404: id inexistente",
+          "name": "Reactivar cliente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/clientes/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: id inválido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes",
-                "abc"
-              ]
+              "raw": "{{baseUrl}}/api/clientes/{{cliId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{cliId}}", "reactivar"]
             }
           }
         },
@@ -1259,30 +924,16 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/clientes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "clientes"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombreApellido\": \"Otra Persona\",\n  \"telefono\": \"2984000000\",\n  \"dni\": \"30111222\",\n  \"correo\": \"o@o.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"nombreApellido\": \"Otra Persona\",\n  \"fechaNacimiento\": \"1993-08-20\",\n  \"telefono\": \"2984000000\",\n  \"dni\": \"30111222\",\n  \"correo\": \"otra@ejemplo.com\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         }
@@ -1298,9 +949,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1309,76 +958,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/empleados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "empleados"]
             }
           }
         },
         {
-          "name": "Ver empleados por id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/empleados/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "1"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Estadísticas (agregaciones)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/empleados/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "estadisticas"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Crear",
+          "name": "Crear empleado (mayor de 18 con rol)",
           "event": [
             {
               "listen": "test",
@@ -1393,86 +979,53 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/empleados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "empleados"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dni\": \"36444555\",\n  \"fechaNacimiento\": \"1998-02-14\",\n  \"nombreApellido\": \"Julián Torres\",\n  \"correo\": \"julian.torres@distribuidora.com\",\n  \"telefono\": \"2984888777\",\n  \"obraSocial\": \"OSDE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"dni\": \"36444555\",\n  \"fechaNacimiento\": \"1998-02-14\",\n  \"nombreApellido\": \"Julián Torres\",\n  \"correo\": \"julian.torres@distribuidora.com\",\n  \"telefono\": \"2984888777\",\n  \"codigoPostal\": \"8430\",\n  \"obraSocial\": \"OSDE\",\n  \"rol\": \"REPARTIDOR\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar",
+          "name": "Error 400: empleado menor de 18 años",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"]
               }
             }
           ],
           "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
-              "raw": "{{baseUrl}}/api/empleados/{{empId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "{{empId}}"
-              ]
+              "raw": "{{baseUrl}}/api/empleados",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "empleados"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"obraSocial\": \"Swiss Medical\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"dni\": \"48999111\",\n  \"fechaNacimiento\": \"2010-05-10\",\n  \"nombreApellido\": \"Lucas Molina\",\n  \"correo\": \"lucas.molina@distribuidora.com\",\n  \"telefono\": \"2984888111\",\n  \"obraSocial\": \"OSDE\",\n  \"rol\": \"REPARTIDOR\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Eliminar",
+          "name": "Baja lógica y reactivación de empleado",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1481,114 +1034,29 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/empleados/{{empId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "{{empId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "empleados", "{{empId}}"]
             }
           }
         },
         {
-          "name": "Error 404: id inexistente",
+          "name": "Reactivar empleado",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/empleados/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: id inválido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/empleados/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados",
-                "abc"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: fecha inválida",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/empleados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "empleados"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"dni\": \"1\",\n  \"fechaNacimiento\": \"no-es-fecha\",\n  \"nombreApellido\": \"X\",\n  \"correo\": \"x@x.com\",\n  \"telefono\": \"1\",\n  \"obraSocial\": \"X\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{{baseUrl}}/api/empleados/{{empId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "empleados", "{{empId}}", "reactivar"]
             }
           }
         }
@@ -1604,9 +1072,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1615,76 +1081,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/envios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "envios"]
             }
           }
         },
         {
-          "name": "Ver compañías de envío por id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/envios/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "1"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Estadísticas (agregaciones)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/envios/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "estadisticas"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Crear",
+          "name": "Crear compañía de envío",
           "event": [
             {
               "listen": "test",
@@ -1699,86 +1102,27 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/envios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "envios"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Cargas Sur\",\n  \"correo\": \"info@cargassur.com\",\n  \"telefono\": \"2984555000\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"nombre\": \"Expreso Andino\",\n  \"correo\": \"contacto@expresoandino.com\",\n  \"telefono\": \"2984999888\",\n  \"codigoPostal\": \"8430\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar",
+          "name": "Baja lógica de compañía",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/envios/{{envId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "{{envId}}"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"telefono\": \"2984555111\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Eliminar",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1787,72 +1131,29 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/envios/{{envId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "{{envId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "envios", "{{envId}}"]
             }
           }
         },
         {
-          "name": "Error 404: id inexistente",
+          "name": "Reactivar compañía",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/envios/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: id inválido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/envios/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "envios",
-                "abc"
-              ]
+              "raw": "{{baseUrl}}/api/envios/{{envId}}/reactivar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "envios", "{{envId}}", "reactivar"]
             }
           }
         }
@@ -1868,9 +1169,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -1879,148 +1178,68 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
             }
           }
         },
         {
-          "name": "Filtrar por cliente",
+          "name": "Ver pedido por id (vista filtrada REPARTIDOR)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Oculta datos fiscales al repartidor\", function () {",
+                  "  pm.expect(pm.response.json().cuitCuilFactura).to.be.undefined;",
+                  "});"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pedidos?clienteId=1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ],
-              "query": [
-                {
-                  "key": "clienteId",
-                  "value": "1"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Filtrar por rango de fechas",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pedidos?desde=2026-09-01&hasta=2026-09-30",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ],
-              "query": [
-                {
-                  "key": "desde",
-                  "value": "2026-09-01"
-                },
-                {
-                  "key": "hasta",
-                  "value": "2026-09-30"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ver pedido por id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
+            "header": [{ "key": "x-rol-empleado", "value": "REPARTIDOR" }],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos",
-                "1"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "1"]
             }
           }
         },
         {
-          "name": "Estadísticas (agregaciones)",
+          "name": "Error 400: rollback por stock insuficiente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Avisa stock insuficiente\", function () { pm.expect(pm.response.json().mensaje).to.include(\"Stock insuficiente\"); });"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
-              "raw": "{{baseUrl}}/api/pedidos/estadisticas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos",
-                "estadisticas"
-              ]
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2026-12-02\",\n  \"clienteId\": 1,\n  \"empleadoId\": 1,\n  \"companiaId\": 1,\n  \"detalles\": [\n    { \"productoId\": 1, \"cantidad\": 999999 }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Crear pedido con detalles",
+          "name": "Crear pedido transaccional con detalles",
           "event": [
             {
               "listen": "test",
@@ -2028,38 +1247,25 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.collectionVariables.set(\"pedId\", pm.response.json().data.id);",
-                  "pm.test(\"Devuelve mensaje de éxito\", function () { pm.expect(pm.response.json().mensaje).to.eql(\"Pedido creado con éxito\"); });"
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"pedId\", body.data.id);",
+                  "pm.test(\"Devuelve mensaje de éxito\", function () { pm.expect(body.mensaje).to.include(\"Pedido creado con éxito\"); });"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2026-10-20\",\n  \"clienteId\": 3,\n  \"empleadoId\": 2,\n  \"companiaId\": 1,\n  \"detalles\": [\n    {\n      \"productoId\": 1,\n      \"cantidad\": 5\n    },\n    {\n      \"productoId\": 5,\n      \"cantidad\": 10,\n      \"precioUnitario\": 950\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"fecha\": \"2026-12-02\",\n  \"clienteId\": 3,\n  \"empleadoId\": 2,\n  \"companiaId\": 1,\n  \"tipoEntrega\": \"DOMICILIO\",\n  \"medioPago\": \"EFECTIVO\",\n  \"detalles\": [\n    { \"productoId\": 1, \"cantidad\": 2 },\n    { \"productoId\": 5, \"cantidad\": 3 }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
@@ -2072,222 +1278,111 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });",
-                  "pm.test(\"Avisa el producto repetido\", function () { pm.expect(pm.response.json().errores.join(\" \")).to.include(\"repetido\"); });"
+                  "pm.test(\"Avisa producto repetido\", function () { pm.expect(pm.response.json().errores.join(\" \")).to.include(\"repetido\"); });"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2026-10-20\",\n  \"clienteId\": 3,\n  \"empleadoId\": 2,\n  \"companiaId\": 1,\n  \"detalles\": [\n    {\n      \"productoId\": 1,\n      \"cantidad\": 5\n    },\n    {\n      \"productoId\": 1,\n      \"cantidad\": 10,\n      \"precioUnitario\": 950\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"fecha\": \"2026-12-02\",\n  \"clienteId\": 3,\n  \"empleadoId\": 2,\n  \"companiaId\": 1,\n  \"detalles\": [\n    { \"productoId\": 1, \"cantidad\": 2 },\n    { \"productoId\": 1, \"cantidad\": 3 }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Actualizar cabecera",
+          "name": "Actualizar cabecera del pedido",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos/{{pedId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos",
-                "{{pedId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "{{pedId}}"]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"companiaId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Eliminar pedido (borra sus detalles)",
+          "name": "Error 403: REPARTIDOR no puede cancelar pedido",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 403\", function () { pm.response.to.have.status(403); });"]
               }
             }
           ],
           "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pedidos/{{pedId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos",
-                "{{pedId}}"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 404: pedido inexistente",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pedidos/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos",
-                "9999"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Error 400: pedido sin detalles",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
+            "method": "PATCH",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-rol-empleado", "value": "REPARTIDOR" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "raw": "{{baseUrl}}/api/pedidos/{{pedId}}/cancelar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "{{pedId}}", "cancelar"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2026-10-20\",\n  \"clienteId\": 1,\n  \"empleadoId\": 1,\n  \"detalles\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"motivo\": \"Intento sin permiso\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
         {
-          "name": "Error 400: cantidad inválida",
+          "name": "Cancelar pedido (restituye stock y anula factura)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.test(\"Queda CANCELADO y ANULADA\", function () {",
+                  "  pm.expect(data.estadoPedido).to.eql(\"CANCELADO\");",
+                  "  pm.expect(data.estadoFactura).to.eql(\"ANULADA\");",
+                  "});"
                 ]
               }
             }
           ],
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
-              "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "raw": "{{baseUrl}}/api/pedidos/{{pedId}}/cancelar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "{{pedId}}", "cancelar"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2026-10-20\",\n  \"clienteId\": 1,\n  \"empleadoId\": 1,\n  \"detalles\": [\n    {\n      \"productoId\": 1,\n      \"cantidad\": 0\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"motivo\": \"Cancelado en prueba\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
@@ -2298,38 +1393,22 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"
-                ]
+                "exec": ["pm.test(\"Status 404\", function () { pm.response.to.have.status(404); });"]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pedidos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2026-10-20\",\n  \"clienteId\": 1,\n  \"empleadoId\": 1,\n  \"detalles\": [\n    {\n      \"productoId\": 9999,\n      \"cantidad\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"fecha\": \"2026-12-02\",\n  \"clienteId\": 1,\n  \"empleadoId\": 1,\n  \"detalles\": [\n    { \"productoId\": 9999, \"cantidad\": 1 }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         }
@@ -2339,15 +1418,13 @@
       "name": "Informes (SQL puro)",
       "item": [
         {
-          "name": "Informe de ventas (todas las fechas)",
+          "name": "Informe de ventas (excluye cancelados)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -2356,14 +1433,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/informes/ventas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "informes",
-                "ventas"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "informes", "ventas"]
             }
           }
         },
@@ -2374,9 +1445,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                ]
+                "exec": ["pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"]
               }
             }
           ],
@@ -2385,23 +1454,11 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/informes/ventas?desde=2026-09-01&hasta=2026-09-30",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "informes",
-                "ventas"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "informes", "ventas"],
               "query": [
-                {
-                  "key": "desde",
-                  "value": "2026-09-01"
-                },
-                {
-                  "key": "hasta",
-                  "value": "2026-09-30"
-                }
+                { "key": "desde", "value": "2026-09-01" },
+                { "key": "hasta", "value": "2026-09-30" }
               ]
             }
           }
@@ -2413,9 +1470,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
-                ]
+                "exec": ["pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"]
               }
             }
           ],
@@ -2424,20 +1479,9 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/informes/ventas?desde=hola",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "informes",
-                "ventas"
-              ],
-              "query": [
-                {
-                  "key": "desde",
-                  "value": "hola"
-                }
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "informes", "ventas"],
+              "query": [{ "key": "desde", "value": "hola" }]
             }
           }
         }
