@@ -1,3 +1,7 @@
+///en categoriaController.ts se implementan los controladores de la entidad Categoría, que 
+// reciben las peticiones HTTP, invocan a los métodos del modelo y devuelven las respuestas 
+// correspondientes. Se manejan los errores mediante  la clase AppError y se validan los 
+// parámetros de entrada con funciones auxiliares.
 import { Request, Response } from 'express';
 import * as modelo from '../models/categoriaModel';
 import { AppError, booleanoOpcional, leerId, texto } from '../utils/helpers';

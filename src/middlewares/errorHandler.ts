@@ -1,3 +1,6 @@
+/// En errorHandler.ts se implementa el middleware errorHandler, que se encarga de manejar
+// los errores que ocurren en la aplicación, incluyendo errores propios de la aplicación,
+// errores de la base de datos (Prisma), errores de validación y errores inesperados.
 import { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { AppError } from '../utils/helpers';

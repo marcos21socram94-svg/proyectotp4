@@ -1,3 +1,6 @@
+/// En pedidoModel.ts se implementan los métodos del modelo de la entidad Pedido, que interactúan 
+// con la base de datos mediante Prisma. Se definen los tipos de datos y se manejan los errores 
+// mediante la clase AppError.
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { AppError } from '../utils/helpers';

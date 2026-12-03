@@ -1,3 +1,6 @@
+/// En categoriaRoutes.ts se definen las rutas de la entidad Categoría, que se encargan de recibir
+// las peticiones HTTP, invocar a los controladores correspondientes y devolver las respuestas. 
+// Se aplican middlewares de validación de parámetros y de autorización según el rol del empleado.
 import { Router } from 'express';
 import {
   listar,

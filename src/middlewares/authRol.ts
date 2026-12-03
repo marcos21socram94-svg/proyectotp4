@@ -1,4 +1,7 @@
-import { NextFunction, Request, Response } from 'express';
+
+/// En authRol.ts se implementan los middlewares resolverRol y exigirRol, que se encargan de 
+// validar el rol del empleado que realiza la petición HTTP.
+import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/prisma';
 import { AppError } from '../utils/helpers';
 

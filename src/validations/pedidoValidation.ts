@@ -1,3 +1,8 @@
+/// En pedidoValidation.ts se implementan las funciones de validación de los datos de entrada para
+//  la creación, actualización y cancelación de pedidos. Se definen las reglas de validación para 
+// los campos de la cabecera y del detalle del pedido, así como para el motivo de cancelación. 
+// Se utilizan funciones auxiliares para validar objetos y sanitizar datos sensibles como la 
+// tarjeta de crédito. 
 import { Reglas, sanitizarTarjetaNueva, validarBody, validarCon, validarObjeto } from './validador';
 
 const ESTADOS_PEDIDO = ['CONFIRMADO', 'PREPARACION', 'ENVIADO', 'ENTREGADO', 'CANCELADO'] as const;
