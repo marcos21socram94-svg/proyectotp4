@@ -1,4 +1,3 @@
-```sql
 -- =====================================================================
 -- database.sql - Recrea la base de datos de la distribuidora (MySQL)
 -- Se puede importar completo desde phpMyAdmin (XAMPP) o con:
@@ -193,9 +192,9 @@ INSERT INTO categorias (id, nombre, activo) VALUES
 (2, 'Bebida', 1);
 
 INSERT INTO proveedores (id, nombre, telefono, correo, rubro_principal, es_principal_rubro, cuit, codigo_postal, activo) VALUES
-(1, 'Alimentos del Sur',       '2984001122', 'ventas@alimentosdelsur.com',   'Fideos Secos', 1, '30711111119', '8430', 1),
-(2, 'Bebidas Patagonia',       '2984003344', 'contacto@bebidaspatagonia.com','Bebidas',      1, '30722222229', '8400', 1),
-(3, 'Pastas y Granos Andinos', '2984005566', 'compras@pastasandinas.com',    'Fideos Secos', 0, '30733333339', '8430', 1);
+(1, 'Alimentos del Sur',       '2984001122', 'ventas@alimentosdelsur.com',    'Fideos Secos', 1, '30711111119', '8430', 1),
+(2, 'Bebidas Patagonia',       '2984003344', 'contacto@bebidaspatagonia.com', 'Bebidas',      1, '30722222229', '8400', 1),
+(3, 'Pastas y Granos Andinos', '2984005566', 'compras@pastasandinas.com',     'Fideos Secos', 0, '30733333339', '8430', 1);
 
 INSERT INTO productos (id, sku, tipo, nombre, precio, stock, vencimiento, id_categoria, id_proveedor, activo) VALUES
 (1, 'SKU-FID-500', 'Alimenticio', 'Fideos Tallarín 500g', 1200.00, 200, '2027-03-15', 1, 1, 1),
@@ -204,10 +203,14 @@ INSERT INTO productos (id, sku, tipo, nombre, precio, stock, vencimiento, id_cat
 (4, 'SKU-COL-2LT', 'Bebida',      'Gaseosa Cola 2L',      2200.00, 180, '2027-02-10', 2, 2, 1),
 (5, 'SKU-AGU-15L', 'Bebida',      'Agua Mineral 1.5L',     900.00, 250, '2027-08-05', 2, 2, 1);
 
-INSERT INTO clientes (id, nombre_apellido, nombre_usuario, fecha_nacimiento, telefono, dni, correo, codigo_postal, cuit_cuil, condicion_iva, activo) VALUES
-(1, 'Lucía Fernández', 'lucia.f',     '1995-03-10', '2984111111', '30111222', 'lucia.fernandez@ejemplo.com', '8430', '27301112224', 'Responsable Inscripto', 1),
-(2, 'Martín Gómez',    'martingomez', '1992-07-22', '2984222222', '28333444', 'martin.gomez@ejemplo.com',    '8400', '20283334445', 'Monotributista',        1),
-(3, 'Sofía Herrera',   'sofia_h',     '2000-11-05', '2984333333', '35555666', 'sofia.herrera@ejemplo.com',   '8430', '27355556661', 'Consumidor Final',      1);
+INSERT INTO clientes (
+  id, nombre_apellido, nombre_usuario, fecha_nacimiento, telefono, dni, correo,
+  codigo_postal, cuit_cuil, condicion_iva, tarjeta_titular, tarjeta_ultimos4,
+  tarjeta_vencimiento, tarjeta_tipo, tarjeta_token_ref, activo
+) VALUES
+(1, 'Lucía Fernández', 'lucia.f',     '1995-03-10', '2984111111', '30111222', 'lucia.fernandez@ejemplo.com', '8430', '27301112224', 'Responsable Inscripto', NULL, NULL, NULL, NULL, NULL, 1),
+(2, 'Martín Gómez',    'martingomez', '1992-07-22', '2984222222', '28333444', 'martin.gomez@ejemplo.com',    '8400', '20283334445', 'Monotributista',        NULL, NULL, NULL, NULL, NULL, 1),
+(3, 'Sofía Herrera',   'sofia_h',     '2000-11-05', '2984333333', '35555666', 'sofia.herrera@ejemplo.com',   '8430', '27355556661', 'Consumidor Final',      NULL, NULL, NULL, NULL, NULL, 1);
 
 INSERT INTO empleados (id, dni, fecha_nacimiento, nombre_apellido, correo, telefono, codigo_postal, obra_social, rol, activo) VALUES
 (1, '27888999', '1990-04-12', 'Carolina Ruiz', 'carolina.ruiz@distribuidora.com', '2984444444', '8430', 'OSDE',          'ADMIN',    1),
@@ -224,9 +227,9 @@ INSERT INTO pedidos (
   condicion_iva_factura, domicilio_fiscal_snap, total_factura_snap, estado_factura,
   medio_pago, estado_pago, tarjeta_ultimos4, referencia_pago
 ) VALUES
-(1, '2026-09-10', 'CONFIRMADO', 1, 1, 1, 'DOMICILIO',    'Av. San Martín 450', NULL,              'Lucía Fernández', '30111222', '2984111111', 'GUIA-0001', 'ENTREGADO',  'FACTURA_A', '0001-00000001', '27301112224', 'Responsable Inscripto', 'Av. San Martín 450 (CP 8430)', 25200.00, 'EMITIDA', 'TARJETA_DEBITO', 'APROBADO', '4321', 'PAG-0001'),
-(2, '2026-09-25', 'CONFIRMADO', 2, 2, 2, 'PUNTO_RETIRO', NULL,                 'Sucursal Centro', 'Martín Gómez',    '28333444', '2984222222', 'GUIA-0002', 'DESPACHADO', 'FACTURA_B', '0001-00000002', '20283334445', 'Monotributista',        'Mitre 120 (CP 8400)',          19800.00, 'EMITIDA', 'DINERO_CUENTA',  'APROBADO', NULL,   'PAG-0002'),
-(3, '2026-10-05', 'CONFIRMADO', 1, NULL, 1, 'DOMICILIO', 'Av. San Martín 450', NULL,              'Lucía Fernández', '30111222', '2984111111', 'GUIA-0003', 'PENDIENTE',  'FACTURA_A', '0001-00000003', '27301112224', 'Responsable Inscripto', 'Av. San Martín 450 (CP 8430)', 19600.00, 'EMITIDA', 'LINEA_CREDITO',  'APROBADO', NULL,   'PAG-0003');
+(1, '2026-09-10', 'CONFIRMADO', 1, 1,    1, 'DOMICILIO',    'Av. San Martín 450', NULL,              'Lucía Fernández', '30111222', '2984111111', 'GUIA-0001', 'ENTREGADO',  'FACTURA_A', '0001-00000001', '27301112224', 'Responsable Inscripto', 'Av. San Martín 450 (CP 8430)', 25200.00, 'EMITIDA', 'TARJETA_DEBITO', 'APROBADO', '4321', 'PAG-0001'),
+(2, '2026-09-25', 'CONFIRMADO', 2, 2,    2, 'PUNTO_RETIRO', NULL,                 'Sucursal Centro', 'Martín Gómez',    '28333444', '2984222222', 'GUIA-0002', 'DESPACHADO', 'FACTURA_B', '0001-00000002', '20283334445', 'Monotributista',        'Mitre 120 (CP 8400)',          19800.00, 'EMITIDA', 'DINERO_CUENTA',  'APROBADO', NULL,   'PAG-0002'),
+(3, '2026-10-05', 'CONFIRMADO', 1, NULL, 1, 'DOMICILIO',    'Av. San Martín 450', NULL,              'Lucía Fernández', '30111222', '2984111111', 'GUIA-0003', 'PENDIENTE',  'FACTURA_A', '0001-00000003', '27301112224', 'Responsable Inscripto', 'Av. San Martín 450 (CP 8430)', 19600.00, 'EMITIDA', 'LINEA_CREDITO',  'APROBADO', NULL,   'PAG-0003');
 
 INSERT INTO detalle_pedidos (id, id_pedido, id_producto, cantidad, precio_unitario) VALUES
 (1, 1, 1, 10, 1200.00),

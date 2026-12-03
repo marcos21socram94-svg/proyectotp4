@@ -23,6 +23,7 @@ async function main() {
     ],
   });
 
+  // Se crean los proveedores, productos, clientes, empleados, compañías de envío, pedidos y detalles de pedido
   await prisma.proveedor.createMany({
     data: [
       {
